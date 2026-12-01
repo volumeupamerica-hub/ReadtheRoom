@@ -1,6 +1,6 @@
 # Read the Room (formerly "Digits"): Project Handoff
 
-_Last updated: Nov 30, 2026 (evening). For visual design, screens and the art system, see `docs/DESIGN.md`._
+_Last updated: Dec 1, 2026. For visual design, screens and the art system, see `docs/DESIGN.md`._
 
 ## The pitch
 A light comedy, mobile-first dialogue game. Each scenario drops you into an everyday setting next to a woman you'd like to get to know. You pick from 3–4 dialogue options per beat, read her reactions, and decide when (or whether) to ask for her contact info. Play well and you get the number. Misread her and you get a polite no, and you hear about it in her group chat.
@@ -29,12 +29,26 @@ A light comedy, mobile-first dialogue game. Each scenario drops you into an ever
 | Launch scenarios | Coffee shop, bookstore, wedding reception. |
 | Platform / visuals | Mobile-first web. **UI style: "Group Chat" dark theme** (lime / lilac / coral). **Art: hand-authored pixel template rendered in WebGL**, no image APIs. Details in `DESIGN.md`. |
 | End of round | Score + funny title + group chat recap + a "how you read her" breakdown. |
+| Platform | **Single-file HTML** for now (`index.html`), AI through the artifact `sample` capability (decided Dec 1). Next.js stays the path for accounts, a server-side daily challenge and the contact book. |
+| Win | **Outcome tiers** (decided Dec 1): Got the number / Clean exit / Misread it / Screenshotted, shown on the Results hero card. The score formula is unchanged. Screenshotted overrides the others. |
+| Group chat friends | **Shared:** Priya and Dee for every character (decided Dec 1). Each character has her own group name. |
 | Later | Contact-book collection of "numbers" earned. Not started. |
 
 ---
 
-## Current build (what exists in the game prototype)
-_The prototype still uses the old cream/serif "Digits" look and placeholder SVG faces. It hasn't yet been restyled to the new designs, and it doesn't have reactions or the group chat yet. (Source is saved in this repo as `reference/prototype-digits.html`.)_
+## Current build (`index.html`, Dec 1)
+The prototype has been restyled and ported:
+- **Group Chat** dark theme, Space Grotesk + Inter, 44px+ touch targets, `prefers-reduced-motion` respected (no transitions, no breathing, blinks or glances).
+- **Pixel renderer** from `reference/character-template.html`, now in the game as `window.RTR`. One offscreen WebGL canvas renders the 180×100 scene, and each visible stage copies it at a whole-number scale (cropped when the screen is narrower). There's a flat-background 2D fallback when WebGL is missing.
+- **Reactions:** `RTR.react(reactionForChoice(choice), {thenMood})` after each pick; `thinking` held through the ask. A yes plays `amused` and a blunt no plays `cringe` as the answer lands (visual only).
+- **Sam's sheet:** `curly` hair, `flowerInHair`, a `blazer` top (purple suit) and a procedural **wedding** scene (draped wall, lime/warm string lights, dessert table with a tiered cake and the last mini cheesecake).
+- **The Moment** is its own screen: a 3× close-up with vignette, a decorative lime time bar, and four equal-weight ask cards.
+- **Results:** a lime or coral hero card with her last line, the outcome, score, title and tier strip; then "What [name] told the group chat" (AI with scripted fallback); then the "How you read her" timeline; then the score line; then Share / Try again / Home. Share uses the Web Share API or copies text (no share card yet).
+- **Home:** Day N, streak (daily room only) and best score chips, Today's room hero, All rooms as chat threads (best score or New). Stored in `localStorage` per browser.
+
+_The old prototype is kept as `reference/prototype-digits.html` and is still the reference for scenario content._
+
+### What the old prototype had
 - **Home:** daily challenge card (rotates by local date, `day % 3`), list of all scenarios, AI on/off switch.
 - **Intro:** dark text-only screen. Scenario lines fade in one at a time, with reading time based on line length (`1100ms + 38ms × chars`). Tapping reveals the next line early, and a **Begin** button appears after the last line.
 - **Play:** scene panel (background + character whose expression changes with mood) with a floating body-language caption; chat-style log; choices pinned at the bottom. 4 beats, then "the moment" (the ask). Options are shuffled each play.
@@ -45,7 +59,7 @@ _The prototype still uses the old cream/serif "Digits" look and placeholder SVG 
 |---|---|---|---|---|
 | The Line at Grindhouse (coffee shop) | **Maya** | Brand designer, dry wit, busy (client call in 20 min). Dislikes being crowded or complimented on looks. | 40 | Done: bob, pencil, hoop, bag strap, egg pin |
 | Second-Hand Feelings (used bookstore) | **June** | Marine-bio grad student (octopuses), shy, opens up to genuine curiosity. | 35 | Done: bun, glasses, freckles, sweater |
-| Plus-One, Minus Plan (wedding) | **Sam** | Friend of the bride, extrovert, theatrical, has an unwritten toast. Hates being grabbed. | 45 | Not started (needs `curly` hair, flower, wedding scene) |
+| Plus-One, Minus Plan (wedding) | **Sam** | Friend of the bride, extrovert, theatrical, has an unwritten toast. Hates being grabbed. | 45 | Done: curly, flower in hair, blazer, wedding scene |
 
 ---
 
@@ -70,6 +84,9 @@ _The prototype still uses the old cream/serif "Digits" look and placeholder SVG 
   groupChatFallback: { good: [...], exit: [...], bad: [...] }   // NEW: scripted texts if the AI is off
 }
 ```
+In `index.html` each fallback message is `{from: "me"|friend, text, alt?}`. `{line}` is replaced with a line the player actually said (their best good line for `good`, their creep or worst miss line for `bad`), and `{got}` with "my number" or "my insta". Messages with `{line}` are skipped when there's nothing to quote, and `alt: true` messages appear only then. The tone is `good` for a yes, `exit` for a graceful exit, and `bad` for a polite no or a Screenshotted run.
+AI group chat output that fails the word filter or the shape check (4–6 messages, at least 2 from her and 1 from a friend), or that arrives after 12s, is replaced by the fallback.
+
 `t` = option text, `act` = an action rather than speech (shown in italics), `d` = interest delta, `react` = optional facial reaction (defaults from the tag), `r` = her line, `c` = her body language, `why` = explanation shown on the results screen.
 _When porting the art: `char` should become a pixel character sheet (see `DESIGN.md` §4)._
 
@@ -110,26 +127,27 @@ Sam, beat 3, "Hold out your hand: one song?" works only if interest ≥55 (+9); 
 ---
 
 ## Open questions
-1. **What exactly is a win?** Is the number the goal, or is "didn't come off creepy" the real score? Should a graceful exit ever beat a successful ask? _Recommendation on file: outcome tiers (Got the number / Clean exit / Misread it / Screenshotted), with read-the-room as the real score._
+1. ~~What exactly is a win?~~ **Decided (Dec 1): outcome tiers.** Original question: Is the number the goal, or is "didn't come off creepy" the real score? Should a graceful exit ever beat a successful ask? _Recommendation on file: outcome tiers (Got the number / Clean exit / Misread it / Screenshotted), with read-the-room as the real score._
 2. ~~Art style~~: **decided**, pixel template in WebGL.
 3. ~~Name~~: **decided**, Read the Room.
 4. **Replayability.** Beats are linear. Worth adding branching beats, more conditional options, or randomized personality/mood per playthrough?
 5. **Daily challenge.** With 3 scenarios it repeats every 3 days. Need more scenarios, or variants per scenario. (The pixel template makes new characters cheap.)
 6. **Free text.** Parked. Revisit only if the AI can grade typed lines consistently.
 7. **Contact book.** Needs persistence (artifact `db` / localStorage, or a backend). The pixel portraits could double as contact photos.
-8. **Group chat friends.** Same two friends for every character, or a unique group per character? (The mockups use Priya and Dee for Maya.)
+8. ~~Group chat friends~~: **decided**, Priya and Dee for everyone.
 
 ## Suggested next steps
 1. **Arm poses** in the pixel base (crossed arms, holding cup or book, talking with hands).
 2. **Second batch of reactions:** intrigued, unimpressed, uncomfortable, flustered.
-3. **Sam:** curly hair, flower detail, wedding scene.
-4. **Restyle the prototype** to the Group Chat screens, drop in the pixel renderer with reactions, and swap the "what she was thinking" call for the group chat prompt.
+3. ~~Sam: curly hair, flower detail, wedding scene.~~ Done.
+4. ~~Restyle the prototype~~ Done in `index.html`.
 5. Design the remaining Results endings (graceful exit, swapped Instagrams), then onboarding, pause and the share card (likely a crop of the group chat).
 6. Playtest and tune deltas and thresholds so a "good" run lands around 65–75 interest.
 7. Add more conditional (`dIf`) options so reading the room matters in every scenario.
 8. Decide the platform path: stay a claude.ai artifact or move to Next.js (accounts, a server-side daily challenge, the contact book).
 
 ## Files (in this repo)
+- `index.html`: the game.
 - `docs/HANDOFF.md`: this doc.
 - `docs/DESIGN.md`: visual design, screens, the pixel art system (moods + reactions) and character sheets.
 - `reference/character-template.html`: full source of the WebGL pixel character template.

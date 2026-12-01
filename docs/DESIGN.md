@@ -108,8 +108,8 @@ Canvas page "Screens". All are 390×844 mobile frames using real Maya content.
 - **Automatic rules:** light comes from the left. Hair casts a 1px shadow on skin below it and to its right. Outlines are selective: each edge pixel takes the darkest shade of its own color ramp.
 - **Palette ramps:** each base color expands to 3–5 hue-shifted shades (shadows shift toward red, highlights toward yellow).
 - **Life:** blinks every 2.4–5.8s, a forced blink on every mood or reaction change (hides the sprite swap), 1px eye glances (paused during reactions), and a 1px breathing bob. All of it is off under reduced motion.
-- **Hair styles so far:** `bob` (side part, sweeping bang, left lock, tucked behind the right ear) and `bun` (center-part curtain bangs, top bun, loose face-framing strands).
-- **Details so far:** `pencilBehindEar`, `hoopRight`, `bagStrap`, `eggPin`, `glasses`, `freckles`.
+- **Hair styles so far:** `bob` (side part, sweeping bang, left lock, tucked behind the right ear), `bun` (center-part curtain bangs, top bun, loose face-framing strands) and `curly` (shoulder-length curls from a staggered 4×4 curl texture lit from the left, with a scalloped silhouette and curly fringe).
+- **Details so far:** `pencilBehindEar`, `hoopRight`, `bagStrap`, `eggPin`, `glasses`, `freckles`, `flowerInHair`. **Tops:** `crew`, `sweater`, `blazer` (open V with a blouse, lapels, two buttons).
 - The template page now has an **expression sheet**: every mood and reaction for the selected character, unlit.
 
 ### Character sheet (per person)
@@ -138,11 +138,12 @@ june: {
 ### Scenes (procedural, in the shader)
 - **Coffee shop:** plank wall, window with dithered light and a plant, chalkboard menu with lime dots, counter, espresso machine with cups, two lime pendant lamps with dithered glow.
 - **Bookstore:** three rows of procedural book spines (seven muted colors, varied heights, occasional gaps), shelf uprights, a "SCI-FI" sign in a 3×5 pixel font with a lime border, two warm bulbs.
-- Brand tie-in: lime appears in every scene (lamps, chalk dots, sign border).
+- **Wedding reception:** plum draped wall with a fabric valance, a sagging string of warm and lime bulbs, parquet dance floor, dessert table with a lime runner, a three-tier cake and the last mini cheesecake, and a side table with flowers.
+- Brand tie-in: lime appears in every scene (lamps, chalk dots, sign border, string-light bulbs).
 
 ### Next art steps
 1. **Arm poses** in the base (crossed arms for Closed, holding a cup or book, talking with hands for Happy). Body language is half of what the player reads.
 2. **Second batch of reactions:** intrigued, unimpressed, uncomfortable, flustered.
-3. **Sam:** a `curly` hair style, a `flowerInHair` detail and a wedding-reception scene.
+3. ~~Sam: a `curly` hair style, a `flowerInHair` detail and a wedding-reception scene.~~ Done in `index.html` (plus a `blazer` top).
 4. A slight three-quarter head turn variant, and more hair styles as the cast grows.
-5. Port to the game: replace the placeholder SVG characters in `index.html` with this renderer. If the game moves to Next.js, it becomes a React component that takes `character`, `mood` and `reaction` as props.
+5. ~~Port to the game~~: done. `index.html` uses this renderer. If the game moves to Next.js, it becomes a React component that takes `character`, `mood` and `reaction` as props.

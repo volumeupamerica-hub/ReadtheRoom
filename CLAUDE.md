@@ -28,13 +28,16 @@ Restyle and port the prototype to the new design:
 - Pixel art: the scene renders at 180×100 and scales by a **whole-number** factor with nearest-neighbor. No image-generation APIs; everything is code.
 - Touch targets at least 44px. Respect `prefers-reduced-motion`.
 
+## Decided (Dec 1)
+- Platform: single-file HTML (`index.html`) for now.
+- Win: outcome tiers (Got the number / Clean exit / Misread it / Screenshotted).
+- Group-chat friends: Priya and Dee, shared across characters.
+
 ## Open decisions: ask the user, don't assume
-- **Platform:** the handoff leaves this open (stay a single-file HTML prototype, or move to Next.js for accounts, a server-side daily challenge and a contact book). If the user picks Next.js, swap the artifact `sample()` calls for a server route that calls the Claude API with the same prompts (see HANDOFF "AI layer"). Keep the API key server-side.
-- What exactly counts as a win (see HANDOFF open question 1).
-- Whether the group-chat friends are shared across characters or unique per character.
+- **Platform (later):** the handoff leaves this open (stay a single-file HTML prototype, or move to Next.js for accounts, a server-side daily challenge and a contact book). If the user picks Next.js, swap the artifact `sample()` calls for a server route that calls the Claude API with the same prompts (see HANDOFF "AI layer"). Keep the API key server-side.
 
 ## Not built yet (don't invent without asking)
-Sam's pixel sheet (needs `curly` hair, flower detail, wedding scene), arm poses, the second batch of reactions (intrigued, unimpressed, uncomfortable, flustered), onboarding, pause/quit, share card, contact book, settings, and the graceful-exit and swapped-Instagram Results designs.
+Arm poses, the second batch of reactions (intrigued, unimpressed, uncomfortable, flustered), onboarding, pause/quit, share card, contact book, settings, and the graceful-exit and swapped-Instagram Results designs.
 
 ## Suggested first milestone
 One playable scenario end to end (Maya, coffee shop): Home → Intro → Play (pixel Maya with mood and reactions) → The Moment → Results with the scripted group-chat fallback. Then add June, then Sam.
