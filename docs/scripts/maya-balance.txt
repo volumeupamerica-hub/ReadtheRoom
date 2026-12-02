@@ -1,0 +1,29 @@
+## Maya · The Line at Grindhouse
+PASS  every ending is reachable
+PASS  a blunt ask can succeed — 488 routes
+PASS  only-safe play never gets the number — 68 all-safe routes, 0 got it
+PASS  nothing after beat 1 is a full win
+PASS  random play gets the number well under 25% — 3.0%
+
+Endings across every route × decision (22,228 total):
+  Got the number        1454   e.g. picks [1 1 1] then number
+  Clean exit            4218   e.g. picks [1 1 1 1 1 4] then exit
+  Swapped Instagrams    1261   e.g. picks [1 1 1] then insta
+  Instagram backup       295   e.g. picks [1 1 1 1 2 1] then number→backup
+  Missed window          966   e.g. picks [1 1 1] then exit
+  Bowed out              388   e.g. picks [1] then number→bow
+  Left early              20   e.g. picks [1] then exit
+  Polite no            12509   e.g. picks [1] then insta
+  Second no               93   e.g. picks [1] then number→backup
+  Screenshotted         1024   e.g. picks [2 1 1 1 1 4] then number
+
+Random play (uniform picks, 1/3 chance to decide after each beat, uniform decision):
+  Got the number 3.0% · Clean exit 8.9% · Swapped Instagrams 2.3% · Instagram backup 0.1% · Missed window 2.0% · Bowed out 1.9% · Left early 13.9% · Polite no 65.2% · Second no 1.9% · Screenshotted 0.8%
+
+Style-led routes (≥ half the picks one style) whose best decision is the number:
+  safe     12.4% of 1660 routes
+  curious  26.0% of 96 routes
+  playful  37.7% of 1234 routes
+  bold     2.0% of 648 routes
+
+Best route: picks [1 1 1] → Got the number 100
