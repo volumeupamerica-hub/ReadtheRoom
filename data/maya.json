@@ -1,0 +1,499 @@
+{
+ "id": "coffee",
+ "title": "The Line at Grindhouse",
+ "start": 40,
+ "profile": {
+  "styleMult": {
+   "safe": 1.0,
+   "curious": 1.0,
+   "playful": 1.25,
+   "bold": 1.25
+  },
+  "boldMin": 50,
+  "staleness": [
+   "full",
+   "half",
+   -4
+  ],
+  "window": {
+   "min": 55,
+   "length": 2,
+   "reopens": false,
+   "maxOpenBeats": 3
+  },
+  "instaMin": 50,
+  "bluntMin": 70
+ },
+ "signals": {
+  "open": "So are you always this useful before nine?",
+  "closing": "Anyway…"
+ },
+ "beats": [
+  {
+   "id": "menu",
+   "narr": "The menu board has renamed every drink.",
+   "openers": {
+    "neutral": "Okay, what is a “Cloud Velvet Moment”?"
+   },
+   "choices": [
+    {
+     "id": "therapy",
+     "t": "I think it's a latte that went to therapy.",
+     "style": "playful",
+     "d": 10,
+     "tag": "good",
+     "r": "Ha! It's definitely been through something.",
+     "c": "snorts, turns halfway toward you",
+     "why": "Riffing on what's in front of you is an easy opener.",
+     "spark": true,
+     "sets": "therapy_joke"
+    },
+    {
+     "id": "guess",
+     "t": "I've been too scared to ask. I just point.",
+     "style": "safe",
+     "d": 6,
+     "tag": "good",
+     "r": "Smart. Plausible deniability.",
+     "c": "small smile, still reading",
+     "why": "Friendly and low pressure."
+    },
+    {
+     "id": "recommend",
+     "t": "Skip it. Get the oat latte, trust me.",
+     "style": "bold",
+     "dIf": {
+      "min": 50,
+      "hi": 8,
+      "lo": -5
+     },
+     "rHi": "Bossy. Fine, I'll risk it.",
+     "cHi": "raises an eyebrow, amused",
+     "rLo": "I'll… read the board.",
+     "cLo": "polite, looks away",
+     "whyHi": "Confident works once there's goodwill.",
+     "whyLo": "Telling a stranger what to order is a lot."
+    },
+    {
+     "id": "pretty",
+     "t": "You're way more interesting than the menu.",
+     "style": "bold",
+     "d": -12,
+     "tag": "creep",
+     "r": "…Okay.",
+     "c": "turns back to the board",
+     "why": "A come-on before hello puts her on the spot.",
+     "sets": "came_on"
+    }
+   ]
+  },
+  {
+   "id": "line",
+   "narr": "The line hasn't moved. She checks the time.",
+   "openers": {
+    "warm": "Update: I have a client call in twenty minutes, and you're my only entertainment.",
+    "neutral": "I have a client call in twenty minutes and this line is personally attacking me.",
+    "closed": "Great. Client call in twenty."
+   },
+   "choices": [
+    {
+     "id": "ahead",
+     "t": "Go ahead of me. I'm in no rush.",
+     "style": "safe",
+     "d": 9,
+     "tag": "good",
+     "r": "Seriously? You're a lifesaver.",
+     "c": "steps ahead, then turns so you're still talking",
+     "why": "You solved her problem and asked for nothing.",
+     "sets": "let_ahead",
+     "spark": true
+    },
+    {
+     "id": "call",
+     "t": "What's the call about?",
+     "style": "curious",
+     "d": 7,
+     "tag": "good",
+     "r": "A dentist who wants their brand to feel “edgy.”",
+     "c": "rolls her eyes, smiling",
+     "why": "Her stress, her story.",
+     "sets": "asked_call"
+    },
+    {
+     "id": "worse",
+     "t": "Twenty minutes? In this line? It was nice knowing you.",
+     "style": "playful",
+     "d": 6,
+     "tag": "good",
+     "r": "Tell my clients I fought bravely.",
+     "c": "hand on heart",
+     "why": "You joined the bit without fixing anything."
+    },
+    {
+     "id": "rough",
+     "t": "Tell her about your own rough morning.",
+     "style": "safe",
+     "d": -6,
+     "tag": "miss",
+     "r": "Mm. Yeah.",
+     "c": "eyes drift to the clock",
+     "why": "She shared a stress and you took the floor.",
+     "act": true
+    }
+   ]
+  },
+  {
+   "id": "name",
+   "narr": "The barista calls: “Oat latte for… Myra?”",
+   "openers": {
+    "warm": "Don't. Don't you dare enjoy this.",
+    "neutral": "That's me. Apparently.",
+    "closed": "She reaches for the cup without looking over."
+   },
+   "choices": [
+    {
+     "id": "myra",
+     "t": "Myra. Mysterious. New name, new life.",
+     "style": "playful",
+     "d": 8,
+     "tag": "good",
+     "r": "Myra doesn't have a client call. Myra is free.",
+     "c": "plays along, grinning",
+     "why": "You gave her a bit to run with.",
+     "spark": true,
+     "sets": "myra",
+     "alt": {
+      "needs": "therapy_joke",
+      "t": "Is Myra also in therapy, or just the latte?",
+      "d": 11,
+      "r": "Myra's doing great. Myra has boundaries.",
+      "c": "laughs into her sleeve",
+      "why": "Callback. You built something only you two share."
+     }
+    },
+    {
+     "id": "name",
+     "t": "Is that not your name?",
+     "style": "safe",
+     "d": 4,
+     "tag": "ok",
+     "r": "It's Maya. Close enough at this hour.",
+     "c": "shrugs",
+     "why": "You get her name, but it's flat."
+    },
+    {
+     "id": "face",
+     "t": "Just raise an eyebrow at her.",
+     "style": "playful",
+     "dIf": {
+      "min": 50,
+      "hi": 9,
+      "lo": -3
+     },
+     "rHi": "I SAID don't.",
+     "cHi": "cracks up, points at you",
+     "rLo": "…What?",
+     "cLo": "frowns, takes the cup",
+     "whyHi": "A shared look works once you're in on the joke together.",
+     "whyLo": "Without rapport, a look is just odd.",
+     "act": true,
+     "spark": true
+    },
+    {
+     "id": "barista",
+     "t": "Loudly correct the barista for her.",
+     "style": "bold",
+     "d": -8,
+     "tag": "miss",
+     "r": "It's fine! Really. It's fine.",
+     "c": "winces",
+     "why": "Making a scene embarrasses her.",
+     "act": true
+    }
+   ]
+  },
+  {
+   "id": "lid",
+   "narr": "At the lid station she's juggling her laptop bag and drink.",
+   "openers": {
+    "warm": "Okay, your turn to be useful. Which lid is this?",
+    "neutral": "Why are there four sizes of lid.",
+    "closed": "She fights with a lid, back half turned."
+   },
+   "choices": [
+    {
+     "id": "pin",
+     "t": "Is that pin on your bag a tiny fried egg?",
+     "style": "curious",
+     "d": 8,
+     "tag": "good",
+     "r": "It is. He's my emotional support egg.",
+     "c": "lights up, taps the pin",
+     "why": "Specific and not about her body. You notice her.",
+     "spark": true,
+     "sets": "egg"
+    },
+    {
+     "id": "hold",
+     "t": "Hold her cup while she sorts the bag. Say nothing.",
+     "style": "safe",
+     "d": 5,
+     "tag": "good",
+     "r": "Oh. Thank you.",
+     "c": "relaxes her shoulders",
+     "why": "Useful, quiet, no strings.",
+     "act": true
+    },
+    {
+     "id": "tease",
+     "t": "You design brands for a living and a lid is winning?",
+     "style": "bold",
+     "dIf": {
+      "min": 50,
+      "hi": 11,
+      "lo": -6
+     },
+     "rHi": "Rude. Accurate. Rude.",
+     "cHi": "swats the air at you, grinning",
+     "rLo": "Wow. Okay.",
+     "cLo": "snaps the lid on, turns away",
+     "whyHi": "A tease lands once she's enjoying you.",
+     "whyLo": "Same line, too soon: it's just criticism.",
+     "spark": true
+    },
+    {
+     "id": "here",
+     "t": "I'm here most mornings, by the way.",
+     "style": "safe",
+     "d": 3,
+     "tag": "ok",
+     "r": "Noted.",
+     "c": "small, neutral smile",
+     "why": "Harmless, but vague."
+    }
+   ]
+  },
+  {
+   "id": "booth",
+   "narr": "Her drink's done. She hasn't left yet.",
+   "openers": {
+    "warm": "So what do you do when you're not rescuing strangers from coffee?",
+    "neutral": "Anyway. Laptop, call, panic.",
+    "closed": "She puts one earbud in."
+   },
+   "choices": [
+    {
+     "id": "answer",
+     "t": "Answer in one line, then ask what she'd design for this place.",
+     "style": "curious",
+     "d": 8,
+     "tag": "good",
+     "r": "Burn the menu. Start over. Obviously.",
+     "c": "sketches on a napkin",
+     "why": "Short answer, then back to what she loves.",
+     "spark": true,
+     "act": true
+    },
+    {
+     "id": "long",
+     "t": "Give her the full story of your job.",
+     "style": "safe",
+     "d": -7,
+     "tag": "miss",
+     "r": "Oh, nice. Nice.",
+     "c": "checks her phone",
+     "why": "She asked a small question and got a seminar.",
+     "act": true
+    },
+    {
+     "id": "rename",
+     "t": "I rename drinks. “Cloud Velvet Moment” was my worst work.",
+     "style": "playful",
+     "d": 7,
+     "tag": "good",
+     "r": "You monster.",
+     "c": "gasps, delighted",
+     "why": "A callback to where you started.",
+     "spark": true
+    },
+    {
+     "id": "let",
+     "t": "Don't let me make you late.",
+     "style": "safe",
+     "d": 4,
+     "tag": "good",
+     "r": "Thoughtful. Annoyingly.",
+     "c": "checks the time, doesn't move",
+     "why": "Making the exit easy builds trust."
+    }
+   ]
+  },
+  {
+   "id": "door",
+   "narr": "Her phone buzzes: call in five.",
+   "openers": {
+    "warm": "Ugh. The dentist awaits.",
+    "neutral": "Okay, that's my cue.",
+    "closed": "She is already moving toward the door."
+   },
+   "choices": [
+    {
+     "id": "luck",
+     "t": "Good luck out there.",
+     "style": "safe",
+     "d": 4,
+     "tag": "ok",
+     "r": "Thanks.",
+     "c": "nods, shoulders her bag",
+     "why": "Kind, nothing new."
+    },
+    {
+     "id": "edgy",
+     "t": "Pitch the dentist one terrible slogan on your way out of her life.",
+     "style": "playful",
+     "d": 7,
+     "tag": "good",
+     "r": "“Brace yourself.” I hate that I love it.",
+     "c": "stops at the door, laughing",
+     "why": "A quick gift that doesn't hold her up.",
+     "spark": true,
+     "alt": {
+      "needs": "asked_call",
+      "t": "Tell the dentist edgy starts with the molars.",
+      "d": 10,
+      "r": "Skulls with perfect teeth. I'm doing it.",
+      "c": "points at you, thrilled",
+      "why": "You remembered her actual problem."
+     }
+    },
+    {
+     "id": "door",
+     "t": "Hold the door, then step back.",
+     "style": "safe",
+     "d": 5,
+     "tag": "good",
+     "r": "Look at you.",
+     "c": "smiles on her way past",
+     "why": "A gesture that leaves her free.",
+     "act": true
+    },
+    {
+     "id": "follow",
+     "t": "Walk with her to keep talking.",
+     "style": "bold",
+     "d": -12,
+     "tag": "creep",
+     "r": "I really do have to go…",
+     "c": "walks faster",
+     "why": "Crowding someone who's leaving is the fastest way to feel creepy.",
+     "act": true
+    }
+   ]
+  }
+ ],
+ "groupChat": {
+  "name": "coffee & chaos",
+  "friends": [
+   "Priya",
+   "Dee"
+  ]
+ },
+ "endings": {
+  "number": [
+   "Sure. Text me something better than “hey.”",
+   [
+    "Maya: a guy in line made my morning not terrible. he has my number",
+    "Dee: if he texts \"hey\" you block him"
+   ]
+  ],
+  "numberCloseNo": [
+   "Mm, not my number. Not yet.",
+   []
+  ],
+  "instaYes": [
+   "@mayamakesthings. Don't judge the dentist content.",
+   [
+    "Maya: gave coffee line guy my insta. trial period",
+    "Priya: very corporate of you"
+   ]
+  ],
+  "instaNo": [
+   "I keep that pretty private, sorry.",
+   [
+    "Maya: he asked for my number then my insta. sir",
+    "Dee: the sequel nobody ordered"
+   ]
+  ],
+  "politeNo": [
+   "That's sweet, but I'm gonna pass.",
+   [
+    "Maya: got asked out before my coffee was done",
+    "Priya: the audacity of 8am"
+   ]
+  ],
+  "bluntYes": [
+   "…Bold. Okay, fine. You earned it.",
+   "use:number"
+  ],
+  "bluntNo": [
+   "Wow. Straight to it. No.",
+   "use:politeNo"
+  ],
+  "cleanExit": [
+   "Oh. Yeah, you too.",
+   [
+    "Maya: nice guy in line. didn't even make it weird",
+    "Dee: rare. should've been tagged"
+   ]
+  ],
+  "missed": [
+   "Wait, that's it? Okay…",
+   [
+    "Maya: thought he was gonna ask. he did not",
+    "Priya: tragic. go back tomorrow"
+   ]
+  ],
+  "leftEarly": [
+   "Oh. Bye.",
+   [
+    "Maya: guy said one thing and evaporated",
+    "Dee: a coffee ghost"
+   ]
+  ],
+  "bowedOut": [
+   "Thanks for being cool about it.",
+   [
+    "Maya: told him no and he was normal about it??",
+    "Priya: frame him"
+   ]
+  ],
+  "screenshotted": [
+   "(She has already left.)",
+   [
+    "Maya: ugh. the coffee line today",
+    "Dee: sending a muffin in solidarity"
+   ]
+  ]
+ },
+ "place": "Coffee shop, 8:42 a.m.",
+ "char": {
+  "name": "Maya",
+  "pronouns": "she/her",
+  "personality": "Brand designer in her late 20s. Dry, quick wit. Friendly but busy: she has a client call in 20 minutes. Likes specific, observant humor; dislikes being crowded or complimented on looks by strangers."
+ },
+ "introLines": [
+  "Grindhouse Coffee. 8:42 a.m.",
+  "The line is long. Everyone is tired.",
+  "The woman ahead of you is squinting at the menu board.",
+  "Every drink has been renamed something unhinged.",
+  "Your goal: read her. If the moment's there, ask."
+ ],
+ "intro": "You're in line at Grindhouse Coffee. The woman ahead of you is squinting at a menu board where every drink has been renamed something unhinged.",
+ "cues": [
+  "arms crossed, eyes on her phone",
+  "polite, half-turned toward the menu",
+  "relaxed, keeps glancing back at you",
+  "turned fully toward you, laughing easily"
+ ],
+ "askNarr": "She's got her drink in hand and one eye on the clock."
+}

@@ -1,6 +1,6 @@
-# Read the Room: Design Reference
+# Cold Approach: Design Reference
 
-_Last updated: Nov 30, 2026 (evening). Adds the reaction layer and the group chat recap on Results._
+_Last updated: Dec 2, 2026. Renamed to Cold Approach; adds the temperature theme, ask-anytime controls and new endings. Existing canvas mockups predate these changes. Where they differ, this doc and `docs/HANDOFF.md` win._
 
 ## Links
 | What | Link |
@@ -13,10 +13,9 @@ _Last updated: Nov 30, 2026 (evening). Adds the reaction layer and the group cha
 ---
 
 ## 1. Name
-**Read the Room** (replaces the working titles "Digits" and "Flirtago").
-- Tagline stays: *Get the number. Don't be weird about it.*
-- Wordmark: lowercase `read the / room.` over two lines, Space Grotesk 700, with a lime period.
-- Other names considered: Typing…, Cue, Vibe Check, Small Talk, Ten Digits, Flirtago.
+**Cold Approach** (replaces Read the Room, Digits, Flirtago).
+- Tagline: *Get the number. Don't be weird about it.*
+- Wordmark: lowercase `cold / approach.` over two lines, Space Grotesk 700, lime period.
 
 ## 2. Visual direction: "Group Chat" (direction B)
 We compared three directions: A Riso Zine, B Group Chat, C Sitcom Card. **B was chosen.** The game already plays like a chat log, and the group chat recap on Results (§3.5) leans into it.
@@ -34,7 +33,18 @@ We compared three directions: A Riso Zine, B Group Chat, C Sitcom Card. **B was 
 | muted | `#9A9AAB` | Secondary text (meets 4.5:1 contrast on bg) |
 | lime (primary) | `#C6F432` | CTAs, progress, "good" tags, brand, good-outcome hero |
 | lilac | `#B69CFF` | The player's bubbles, "the ask", AI tag |
-| coral | `#FF8A5B` | "Miss", "creep" and "cooled off" tags, bad-outcome hero |
+| coral | `#FF8A5B` | "Miss" and "creep" tags |
+
+**Temperature theme** (proposed colors; results hero, temperature chip, timeline, share card):
+
+| Temperature | Color |
+|---|---|
+| Ice Cold | `#6FC8FF` |
+| Cool | `#9DB4FF` |
+| Warm | `#FF8A5B` |
+| Hot | `#FF5C7A` |
+
+Always pair color with the word. Use dark text on all four. Lime stays the brand and CTA color. No live thermometer during play: she is the readout.
 
 - **Type:** Space Grotesk 500/700 for headings and the wordmark; Inter 400/500/600 for UI and body.
 - **Shape:** large radii (cards 26px, panels 18–22px, pill buttons and chips). Touch targets are at least 44px.
@@ -47,25 +57,26 @@ Canvas page "Screens". All are 390×844 mobile frames using real Maya content.
 1. **Home:** wordmark, settings button, chips (Day N, streak, best score), a "Today's room" hero card with an Enter button, an "All rooms" list styled as chat threads (best score or a New tag), and the AI-voiced reactions toggle.
    - Still to design: states for "already played today" (countdown), first visit, and AI unavailable.
 2. **Intro:** near-black background. Lines fade in one at a time: shown lines are bright and upcoming lines are dimmed. Skip intro link. Begin button locked until the last line.
-   - Goal line reworded: "Your goal: read the room. If it's there, leave with her number."
-3. **Play:** header shows her name and "beat N of 4" plus progress dashes. Scene panel with a body-language pill on top. Chat log. Choices in a bottom "Reply with…" tray. After each pick she plays a **reaction** (§4) before settling into her new mood.
-4. **The Moment (the ask):** its own screen. Enlarged scene with a vignette, a lime "time left" bar, the ask narration, and "No meter. Trust your read." Four equal-weight ask cards with icons (phone, Instagram, bolt for blunt, wave for exit), so the graceful exit doesn't look like the loser's option. After the player asks, she holds the **thinking** reaction for a beat before answering.
+   - Goal line reworded: "Your goal: read her. If the moment's there, ask."
+3. **Play:** header shows her name, with no fixed beat count (the player decides when it ends). A quiet **Ask now** and **Head out** row sits under the reply options from beat 1. Scene panel with a body-language pill on top. Chat log. Choices in a bottom "Reply with…" tray. After each pick she plays a **reaction** (§4) before settling into her new mood.
+4. **The Moment (the ask):** opens when the player taps Ask now, or is forced after the last beat. Enlarged scene with vignette, ask narration, "No meter. Trust your read." Cards: number, Instagram, blunt, head out (equal weight). No countdown bar unless it reflects a real rule. She holds **thinking** before answering.
+4b. **Backup choice** (close-call no only): her reaction stays on screen with two cards, "Instagram instead?" and "Bow out".
 5. **Results:** two artboards now: "5 · Results — got the number" and "5b · Results — polite no". In this order:
-   1. Hero card: her final line as a bubble, then the outcome, title chip and score out of 100. **Lime card for good outcomes, coral card for bad ones.**
+   1. Hero card: her final line as a bubble, then the outcome, title chip and score out of 100. **Card color follows the temperature**, with temperature and outcome as chips.
    2. **"What [name] told the group chat"** (AI). Replaces "What [name] was thinking". A mini group chat: a header with stacked friend avatars, the group name, members and a timestamp. Her texts are on the right (white bubbles, since this is her phone). Two recurring friends reply on the left with colored name labels. Lowercase texting voice.
       - Good example: "ok so a guy in line at grindhouse let me cut ahead…" / "he also remembered the dentist client??? i gave him my number" → Dee: "if his first text is "hey" you're legally allowed to block him".
       - Bad example: "a guy in line at grindhouse just told me i'm "too pretty to be stressed"" / "ugh. men." → Dee: "sending you a muffin in solidarity".
       - This is the most shareable part of the run, so the share card (still to design) should probably be a crop of it.
-   3. **"How you read her" timeline**: each step shows your line, her reaction in italics, a mood tag (e.g. *Neutral → Warm*, *Cooled off*, *Back on track*, *Right moment*, *Wrong moment*), and a one-line reason. It starts with her opening mood. Icons: lime check for good, coral `!` for miss, coral `×` for creep, lilac for the ask (phone or bolt).
-   4. One plain-language score line, e.g. "How 82 adds up: her interest 38 · good reads +18 · miss −4 · got the number +30".
+   3. **"How you read her" timeline**: each step shows your line, her reaction in italics, a tag (*Hotter*, *Cooler*, *Holding*), and a one-line reason. It marks where the window opened and closed and explains the timing, e.g. "Your window was right after the egg pin. You stayed two beats too long."
+   4. One plain-language score line naming the ending and what moved the score. No raw interest.
    5. Buttons: Share result (primary), Try again, Home.
-   - **Decision: no interest graph.** Mood tags come from the existing mood levels. Moves within a level are written relatively ("Warmer"), and raw interest numbers are never shown.
+   - **Decision: no interest graph.** Tags are relative, and raw interest numbers are never shown.
    - **Decision: the lowest title "They Told the Group Chat" is renamed "Screenshotted"**, because every run now ends with what she told the group chat.
-   - Still to design: graceful exit, swapped Instagrams.
+   - Still to design: clean exit, missed window, left early, both Instagram endings, second no.
 
 **Screens still to design:** onboarding / how to play, pause / quit confirmation, share card, contact book, stats / history, settings.
 
-**Open recommendation (not yet decided):** make "read the room" the real score, with the number as one good ending. Give outcome tiers (Got the number / Clean exit / Misread it / Screenshotted) and let a graceful exit at low interest beat a forced ask.
+**Decided:** reading her is the real score; a well-timed exit is a full win.
 
 ## 4. Character and scene art: pixel template in WebGL
 **Path taken:** flat, ink-and-cel and painterly SVG sketches, then a painterly WebGL filter, then a vector face rig, then procedural pixel art, then **hand-authored pixel template (chosen)**.

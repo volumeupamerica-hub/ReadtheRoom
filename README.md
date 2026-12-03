@@ -1,8 +1,8 @@
-# Read the Room
+# Cold Approach
 
 *Get the number. Don't be weird about it.*
 
-A light-comedy, mobile-first dialogue game. Each daily scenario drops you next to someone you'd like to get to know. Pick your lines, read her reactions, and decide when (or whether) to ask for her number. Misread her and you'll hear about it in her group chat.
+A light-comedy, mobile-first dialogue game. Each daily scenario puts you next to a stranger. Pick your lines, read her, and choose when to ask for her number, or when to walk away. Misread her and you'll hear about it in her group chat.
 
 ## Repo layout
 | Path | What it is |
@@ -14,4 +14,4 @@ A light-comedy, mobile-first dialogue game. Each daily scenario drops you next t
 | `reference/character-template.html` | WebGL pixel character template with moods and reactions. Open it in a browser. |
 
 ## Status
-Design is decided; the game itself still needs to be restyled and ported to the new look. See `docs/HANDOFF.md` for next steps.
+Rules were redesigned on Dec 2, 2026; the game has not been built yet. See the build plan in `docs/HANDOFF.md`.

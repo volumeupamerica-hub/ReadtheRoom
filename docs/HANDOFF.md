@@ -1,11 +1,12 @@
-# Read the Room (formerly "Digits"): Project Handoff
+# Cold Approach: Project Handoff
 
-_Last updated: Nov 30, 2026 (evening). For visual design, screens and the art system, see `docs/DESIGN.md`._
+_Last updated: Dec 2, 2026. New name (Cold Approach, formerly Read the Room / Digits), timing windows, personality styles, new ending rules and temperature theme. For visuals see `docs/DESIGN.md`. Numbers marked (tunable) are starting proposals, not yet playtested._
 
 ## The pitch
-A light comedy, mobile-first dialogue game. Each scenario drops you into an everyday setting next to a woman you'd like to get to know. You pick from 3–4 dialogue options per beat, read her reactions, and decide when (or whether) to ask for her contact info. Play well and you get the number. Misread her and you get a polite no, and you hear about it in her group chat.
+A light comedy, mobile-first dialogue game. Each scenario drops you next to a woman who's a stranger to you. You pick from 3–4 options per beat, read her, and choose **when** to ask for her number, or when to head out. Ask in the window and you get it. Too early is forward, too late and the momentum is gone.
 
-**Name:** Read the Room · **Tagline:** *Get the number. Don't be weird about it.*
+**Name:** Cold Approach · **Tagline:** *Get the number. Don't be weird about it.*
+**Tone guard:** this is not a pickup-technique game. Reading her and backing off well counts as much as getting the number, persistence never pays, and her group chat gets the last word.
 
 **Links**
 - Game prototype (old "Digits" visuals, single file `index.html`): https://claude.ai/artifact/7mJ4VNfFxSqJgDKSt38hv3
@@ -17,9 +18,12 @@ A light comedy, mobile-first dialogue game. Each scenario drops you into an ever
 ## Design decisions (locked)
 | Area | Decision |
 |---|---|
-| Name | **Read the Room** (decided Nov 30). |
+| Name | **Cold Approach** (decided Dec 2; replaces Read the Room). |
 | Tone | Light comedy. Daily challenge with a new scenario each day. Secondary benefit: practice keeping a conversation going. |
-| Win condition | Reading the other person matters more than clever lines. The real goal is **not coming off like a creep**. "She's not interested today" is a legitimate outcome, and bowing out gracefully scores well. (The exact definition of a win is still open; see below.) |
+| Win condition | Reading her is the real score. **A well-timed exit is a full win**, level with getting the number (Dec 2). |
+| Timing | The player can ask or leave after any beat. Each scenario has a hidden **window** (Dec 2). |
+| Endings | A badly timed ask ends the run. After a close-call number refusal, **Instagram is a backup**, and she can refuse that too (Dec 2). |
+| Personalities | Each character responds differently to safe, curious, playful and bold lines; stale conversation loses her (Dec 2). |
 | Who you approach | **Women only** for now. Varied personalities. |
 | Dialogue | 3–4 scripted options per beat. **No free-text input** unless we find a way to do it well. |
 | Scripted vs. AI | **Mix.** Scoring and outcomes are always scripted (fair, balanced). The AI only re-voices the scripted reactions and writes the post-game group chat. |
@@ -28,7 +32,7 @@ A light comedy, mobile-first dialogue game. Each scenario drops you into an ever
 | Lowest title | **"Screenshotted"** replaces "They Told the Group Chat" (decided Nov 30). |
 | Launch scenarios | Coffee shop, bookstore, wedding reception. |
 | Platform / visuals | Mobile-first web. **UI style: "Group Chat" dark theme** (lime / lilac / coral). **Art: hand-authored pixel template rendered in WebGL**, no image APIs. Details in `DESIGN.md`. |
-| End of round | Score + funny title + group chat recap + a "how you read her" breakdown. |
+| End of round | Outcome + temperature (Ice Cold to Hot) + score + group chat recap + "how you read her" timeline with timing explanation. |
 | Later | Contact-book collection of "numbers" earned. Not started. |
 
 ---
@@ -49,50 +53,94 @@ _The prototype still uses the old cream/serif "Digits" look and placeholder SVG 
 
 ---
 
-## How the game logic works
+## How the game logic works (new, replaces the prototype's ask and score rules)
+
+### Hidden state
+`interest` (0–100), `lastSparkBeat`, `safeStreak`, `creepCount`, `beatsPlayed`. None of it is ever shown as a number.
 
 ### Scenario data shape
+`data/maya.json` is the reference example and the **source of truth for Maya's script and numbers**.
 ```js
 {
-  id, title, place, start,            // start = initial hidden interest (0–100)
-  char: { name, pronouns, skin, hair, style: "bob"|"messy"|"curly", bun?, glasses?, flower?, shirt, accent, personality },
-  groupChat: { name: "coffee & chaos", friends: ["Priya", "Dee"] },   // NEW: who she texts after
-  introLines: [...],                  // intro screen, one line at a time
-  intro: "...",                       // one-sentence summary, fed to the AI as context
-  cues: [closed, neutral, warm, happy],   // default body-language caption per mood
-  beats: [{ narr?, npc?, choices: [
-    { t, act?, d, tag: "good"|"ok"|"miss"|"creep", react?, r, c, why }
-    // or a conditional option (depends on current interest):
-    { t, act?, dIf:{min,hi,lo}, rHi, cHi, whyHi, rLo, cLo, whyLo }
-  ]}],
-  askNarr: "...",
-  end: { number:{yes,no}, insta:{yes,no}, blunt:{yes,no}, exit:{high,low} },  // each = [line, bodyLanguage]
-  groupChatFallback: { good: [...], exit: [...], bad: [...] }   // NEW: scripted texts if the AI is off
+  id, title, place, start,
+  char: { name, pronouns, personality },            // pixel sheet: DESIGN.md §4
+  profile: { styleMult, boldMin, staleness, window: { min, length, reopens, maxOpenBeats }, instaMin, bluntMin },
+  groupChat: { name, friends },
+  introLines, intro, cues, askNarr,
+  signals: { open, closing },                       // replace the mood opener
+  beats: [{ id, narr, openers: { warm?, neutral, closed? },
+    choices: [
+      { id, t, act?, style, spark?, sets?, d, tag, r, c, why,
+        alt?: { needs, t, d, r, c, why } },         // callback: replaces this choice if the tag is set
+      { id, t, act?, style, spark?, sets?, dIf: { min, hi, lo }, rHi, cHi, whyHi, rLo, cLo, whyLo }
+    ]}],
+  endings: { <key>: [herLine, groupChatLines | "use:<key>"] }
 }
 ```
-`t` = option text, `act` = an action rather than speech (shown in italics), `d` = interest delta, `react` = optional facial reaction (defaults from the tag), `r` = her line, `c` = her body language, `why` = explanation shown on the results screen.
-_When porting the art: `char` should become a pixel character sheet (see `DESIGN.md` §4)._
 
-### Mood buckets (drive the face, lighting and default caption)
-`≥65` happy · `≥50` warm · `≥35` neutral · below that, closed.
+### Openers, memory and callbacks
+- Each beat shows `narr`, then one opener. Priority: closing signal (window has expired) > open signal (window open) > mood (warm 50+, neutral 35–49, closed under 35). A missing mood opener falls back to neutral. Openers written as stage directions ("She puts one earbud in.") render as narration.
+- A closing signal, or a closed opener on beats 5–6, counts as her showing a closing signal for the Clean exit rule.
+- `sets` adds a memory tag. `alt` replaces its choice when `needs` is set, keeping fields it doesn't override. Always 3–4 choices.
 
-### Reactions (new)
-After a pick: `RTR.react(choice.react || defaultFor(choice.tag), { thenMood: newMoodBucket })`. Defaults: `creep` → cringe, `miss` → confused, `good` → amused, `ok` → none. During the ask she holds `thinking` until the outcome resolves. Purely visual; reactions never change the score.
-
-### The ask
-| Option | Needs interest ≥ | Bonus if yes | If no |
+### Styles and personalities (tunable)
+| | Maya (dry, busy) | June (shy, nerdy) | Sam (theatrical) |
 |---|---|---|---|
-| "Could I get your number?" | 60 | +30 | 0 |
-| "Want to swap Instagrams?" | 52 | +22 | 0 |
-| "So. Your number. Let's have it." (blunt) | 78 | +15 | −10 |
-| Graceful exit | n/a | +22 if interest <60 ("Read the room"), +12 if ≥60 ("you had a shot") | n/a |
+| safe / curious / playful / bold multiplier | 1.0 / 1.0 / 1.25 / 1.25 | 1.0 / 1.4 / 1.0 / 0.75 | 0.5 / 0.75 / 1.25 / 1.4 |
+| boldMin | 50 | 60 | 35 |
+| Safe streak 1st / 2nd / 3rd+ | full / half / −4 | full / full / half (4th+ −2) | full / zero / −4 |
+| Window min / length (beats) / reopens | 55 / 2 / no | 52 / 3 / yes | 58 / 1 / yes |
+| Max beats a window stays open | 3 | to set | to set |
+| instaMin / bluntMin | 50 / 70 | 45 / 65 | 50 / 70 |
 
-### Score
-`round(interest × 0.6) + 6×good − 4×miss − 12×creep + outcome bonus`, clamped to 0–100.
-Titles: ≥85 *Main Character Energy* · ≥70 *Genuinely Charming* · ≥55 *Pleasant Stranger* · ≥40 *Awkward but Harmless* · below that, or 2+ creep picks, *Screenshotted*.
+- Bold means confident, never pushy. Grabbing, following or commenting on her body is a `creep` pick for everyone.
+- A bold line below `boldMin` resolves as its low branch (tag `miss`).
+- Staleness changes only positive safe deltas. Any non-safe line resets the streak. Round multiplied and halved deltas down.
 
-### Only conditional option so far
-Sam, beat 3, "Hold out your hand: one song?" works only if interest ≥55 (+9); otherwise −5.
+### The window
+A **spark** is a choice marked `spark: true` that resolves as `good`. The window is **open** when `interest ≥ window.min`, there is a spark, fewer than `window.length` beats have passed since the latest one (the spark beat counts as 0), and no creep pick has happened. If `reopens` is false, only the first window counts. A new spark while the window is open extends it, but it never stays open more than `maxOpenBeats` beats from when it first opened. `tools/check.py` is the reference implementation of this timing logic.
+
+### Asking and leaving
+- "Ask now" and "Head out" are available after every beat from beat 1. Up to 6 beats; after the last one The Moment is forced. (Existing scripts have 4.)
+- She must **show** timing: warm signals when the window opens (asks you something, lingers, mentions next time) and closing signals when it ends (checks the time, "anyway…").
+
+Timing class, checked in this order:
+1. **Off:** any creep pick earlier.
+2. **Open:** the window is open.
+3. **Close call:** `interest ≥ window.min − 8`, and either no spark yet (slightly early) or the window expired exactly one beat ago (slightly late).
+4. **Off:** everything else.
+
+| Ask | Open | Close call | Off |
+|---|---|---|---|
+| Number | Yes | No, then choose **Instagram backup** or **bow out** | No, run ends |
+| Instagram (first ask) | Yes if `interest ≥ instaMin` | Yes if `interest ≥ instaMin` and there was a spark | No, run ends |
+| Blunt | Yes if `interest ≥ bluntMin` | No, run ends | No, run ends |
+
+**Instagram backup:** she says yes only if `interest ≥ instaMin` and there was at least one spark. A second no ends the run. Her reaction to the first no is the player's clue (a regretful smile versus a step back). A blunt ask or a creep pick never gets a backup.
+
+**Head out:** window open = *Missed window*. Otherwise *Clean exit* if 3+ beats were played, a window already expired, or she showed a closing signal. Otherwise *Left early* (so leaving at once isn't a free win).
+
+### Endings and score (tunable)
+| Ending | Score band |
+|---|---|
+| Got the number | 80–100 |
+| Clean exit | 80–100 |
+| Swapped Instagrams (first ask) | 65–85 |
+| Instagram backup | 55–75 |
+| Missed window | 45–65 |
+| Bowed out after a no | 45–60 |
+| Left early | 35–50 |
+| Polite no | 15–40 |
+| Second no | 5–25 |
+| Screenshotted (2+ creep picks, overrides everything) | 0–15 |
+
+`score = floor + clamp(round((top − floor) / 2) + 5×good − 5×miss − 12×creep, 0, top − floor)`. The ask itself doesn't count as good or miss.
+
+### Temperature (result theme)
+From her final interest: below 35 **Ice Cold**, 35+ **Cool**, 50+ **Warm**, 65+ **Hot**. A polite no caps at Cool; a second no or Screenshotted is Ice Cold. Temperature plus outcome replaces the old score titles (Main Character Energy etc.); only "Screenshotted" survives.
+
+### Mood buckets and reactions
+Moods use the same cutoffs as temperature (happy / warm / neutral / closed). After a pick: `RTR.react(choice.react || defaultFor(tag), { thenMood })`. `creep` → cringe, `miss` → confused, `good` → amused, `ok` → none. During an ask she holds `thinking`. Reactions never change the score.
 
 ---
 
@@ -100,37 +148,38 @@ Sam, beat 3, "Hold out your hand: one song?" works only if interest ≥55 (+9); 
 - Uses the artifact's `sample` capability (`claude.use("sample")`, `modelTier: "quick"`). Falls back to scripted lines if the AI is unavailable, returns bad JSON, or takes more than 8s (12s for the group chat).
 - **Per reaction:** the prompt includes her personality, the setting, the last 10 transcript lines, the player's choice, and the scripted line and body language. It asks for JSON `{line, body}` that **keeps the same meaning and warmth**, so the AI never changes the score's story.
 - **Post-game group chat (replaces "what she was thinking"):**
-  - Input: her personality, the setting, the full transcript with tags, the outcome (number / Instagram / polite no / graceful exit), the title, and her friends' names.
+  - Input: her personality, the setting, the full transcript with tags, the ending (see the table above), the temperature, the timing class, and her friends' names.
   - Output JSON: `{ messages: [{ from: "me" | friendName, text }] }`, 4–6 messages, 2–3 from her and 1–2 friend replies. Each under ~140 characters.
   - Voice: lowercase texting, specific to what actually happened (quote or call back to one of the player's lines). The friends react, tease or back her up.
-  - Warmth must match the outcome. Got the number: excited or hopeful ("i hope he actually texts"). Graceful exit: neutral to fond ("he was sweet, just bad timing"). Polite no / creep picks: venting ("ugh. men.").
+  - Warmth must match the outcome. Got the number: excited or hopeful ("i hope he actually texts"). Clean exit: neutral to fond ("he was sweet, just bad timing"). Polite no / creep picks: venting ("ugh. men.").
   - Guardrails: light comedy only. No slurs, no profanity beyond mild ("ugh"), nothing about the player's body or looks, no threats. If the output breaks a rule or the JSON fails, use the scripted fallback for that outcome.
 - If we move off claude.ai artifacts (e.g., a Next.js app), swap `sample()` for a server route calling the Claude API with the same prompts.
 
 ---
 
 ## Open questions
-1. **What exactly is a win?** Is the number the goal, or is "didn't come off creepy" the real score? Should a graceful exit ever beat a successful ask? _Recommendation on file: outcome tiers (Got the number / Clean exit / Misread it / Screenshotted), with read-the-room as the real score._
-2. ~~Art style~~: **decided**, pixel template in WebGL.
-3. ~~Name~~: **decided**, Read the Room.
-4. **Replayability.** Beats are linear. Worth adding branching beats, more conditional options, or randomized personality/mood per playthrough?
-5. **Daily challenge.** With 3 scenarios it repeats every 3 days. Need more scenarios, or variants per scenario. (The pixel template makes new characters cheap.)
-6. **Free text.** Parked. Revisit only if the AI can grade typed lines consistently.
-7. **Contact book.** Needs persistence (artifact `db` / localStorage, or a backend). The pixel portraits could double as contact photos.
-8. **Group chat friends.** Same two friends for every character, or a unique group per character? (The mockups use Priya and Dee for Maya.)
+1. **Replayability.** A daily mood modifier (bad sleep, cancelled call) was suggested; not decided.
+2. **Daily challenge.** 3 scenarios repeat every 3 days.
+3. **Platform.** Single-file HTML or Next.js.
+4. **Group chat friends.** Shared or per character.
+5. **Free text.** Parked.
+6. **Contact book.** Needs persistence.
 
-## Suggested next steps
-1. **Arm poses** in the pixel base (crossed arms, holding cup or book, talking with hands).
-2. **Second batch of reactions:** intrigued, unimpressed, uncomfortable, flustered.
-3. **Sam:** curly hair, flower detail, wedding scene.
-4. **Restyle the prototype** to the Group Chat screens, drop in the pixel renderer with reactions, and swap the "what she was thinking" call for the group chat prompt.
-5. Design the remaining Results endings (graceful exit, swapped Instagrams), then onboarding, pause and the share card (likely a crop of the group chat).
-6. Playtest and tune deltas and thresholds so a "good" run lands around 65–75 interest.
-7. Add more conditional (`dIf`) options so reading the room matters in every scenario.
-8. Decide the platform path: stay a claude.ai artifact or move to Next.js (accounts, a server-side daily challenge, the contact book).
+## Build plan
+1. **Engine first**, as pure functions separate from UI: styles, staleness, window, timing class, endings, score, temperature. Unit test it.
+2. **Maya script: written** (`data/maya.json`, six beats). Use it as is; propose line changes instead of making them. New characters follow `docs/CHARACTER_TEMPLATE.md`.
+3. **Balance check:** `python3 tools/check.py data/maya.json` covers lines and timing (random play gets the number 17%, safe-only never opens a window). Port the logic to the engine and add checks for endings and score.
+4. **UI** for Maya end to end: Home → Intro → Play with Ask now / Head out → The Moment → backup choice → Results with scripted group chat.
+5. June, then Sam (needs pixel sheet, `curly` hair, flower, wedding scene).
+6. Later: arm poses, more reactions (intrigued, unimpressed, uncomfortable, flustered), onboarding, pause, share card, contact book.
+
+Cancel any pending turn when the player quits or restarts (the prototype doesn't, so a late reply can leak into the next run). Don't show point changes or an interest graph.
 
 ## Files (in this repo)
 - `docs/HANDOFF.md`: this doc.
-- `docs/DESIGN.md`: visual design, screens, the pixel art system (moods + reactions) and character sheets.
-- `reference/character-template.html`: full source of the WebGL pixel character template.
-- `reference/prototype-digits.html`: the old single-file "Digits" prototype. All scenario scripts (Maya, June, Sam), game logic and the AI prompts live here.
+- `docs/CHARACTER_TEMPLATE.md`: six-beat spine and how to add a character.
+- `data/maya.json`: Maya's script.
+- `tools/check.py`: route and timing check.
+- `docs/DESIGN.md`: UI, temperature theme, pixel art system.
+- `reference/character-template.html`: WebGL pixel renderer.
+- `reference/prototype-digits.html`: old prototype. Source for the existing scenario lines and AI prompts only; its ask and score rules are replaced.
