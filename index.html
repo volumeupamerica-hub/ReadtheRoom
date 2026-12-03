@@ -4,16 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0E0E12">
-<title>Read the Room</title>
+<title>Cold Approach</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<!-- Single-file build. The renderer, engine and scenario scripts below are inlined
+     from src/ by tools/inline.js; edit those files, then run: node tools/inline.js -->
 <style>
   /* ---------- "Group Chat" tokens (docs/DESIGN.md §2) ---------- */
   :root{
     --bg:#0E0E12; --bg-deep:#08080B; --surface:#1A1A22; --surface-2:#23232D; --tray:#15151B;
     --border:#2A2A35; --border-2:#2F2F3C; --text:#F2F2F5; --muted:#9A9AAB;
     --lime:#C6F432; --lilac:#B69CFF; --coral:#FF8A5B; --ink:#0E0E12;
+    --t-ice:#6FC8FF; --t-cool:#9DB4FF; --t-warm:#FF8A5B; --t-hot:#FF5C7A;
     --r-card:26px; --r-panel:20px;
     color-scheme:dark;
   }
@@ -21,21 +24,19 @@
   html,body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
   body{overflow-x:hidden}
   button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
-  button:focus-visible,a:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+  button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
   h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;letter-spacing:-.01em}
   .app{max-width:480px;margin:0 auto;min-height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
   .screen{display:none}
   .screen.on{display:flex}
-  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
-  /* pixel stages: canvas is sized in whole-number multiples of 180×100 and cropped by the box */
+  /* pixel stages: canvas is a whole-number multiple of 180×100, cropped by the box */
   .stage{position:relative;overflow:hidden;border-radius:22px;background:#1b1418;flex:none}
   .stage canvas{position:absolute;top:0;left:0;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
   .cue{position:absolute;left:10px;right:10px;top:10px;display:flex;justify-content:center;pointer-events:none}
-  .cue span{background:rgba(14,14,18,.88);font-size:13px;font-style:italic;padding:6px 13px;border-radius:99px;max-width:100%;text-align:center;transition:opacity .2s}
+  .cue span{background:rgba(14,14,18,.88);font-size:13px;font-style:italic;padding:6px 13px;border-radius:99px;max-width:100%;text-align:center}
   .cue span:empty{display:none}
 
-  /* buttons */
   .btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:99px;border:none;font-weight:600;font-size:16px;padding:0 22px;width:100%}
   .btn.primary{background:var(--lime);color:var(--ink)}
   .btn.ghost{background:transparent;border:1.5px solid var(--border-2);color:var(--text)}
@@ -60,17 +61,19 @@
   .hero h2{font-size:24px}
   .hero .sub{color:var(--muted);font-size:14px;margin-top:3px}
   .threads{display:flex;flex-direction:column;background:var(--surface);border-radius:var(--r-panel);overflow:hidden}
-  .thread{display:grid;grid-template-columns:48px 1fr auto;gap:12px;align-items:center;text-align:left;background:none;border:none;padding:12px 14px;min-height:72px;border-top:1px solid var(--border)}
+  .thread{display:grid;grid-template-columns:48px 1fr auto;gap:12px;align-items:center;text-align:left;background:none;border:none;padding:12px 14px;min-height:72px;border-top:1px solid var(--border);width:100%}
   .thread:first-child{border-top:none}
-  .thread:active{background:var(--surface-2)}
-  .av{width:48px;height:48px;border-radius:50%;overflow:hidden;background:var(--surface-2);flex:none}
+  button.thread:active{background:var(--surface-2)}
+  .thread.soon{opacity:.5}
+  .av{width:48px;height:48px;border-radius:50%;overflow:hidden;background:var(--surface-2)}
   .av img{width:100%;height:100%;display:block;image-rendering:pixelated}
   .thread b{font-weight:600;font-size:15px;display:block}
   .thread .prev{color:var(--muted);font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
   .thread .min{min-width:0}
-  .thread .score{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:15px;color:var(--text);text-align:right}
+  .thread .score{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:15px;text-align:right}
   .thread .score small{display:block;font-family:Inter,sans-serif;font-weight:500;font-size:11px;color:var(--muted)}
   .newtag{background:var(--lilac);color:var(--ink);font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px}
+  .soontag{border:1px solid var(--border-2);color:var(--muted);font-size:11px;font-weight:600;padding:3px 8px;border-radius:99px;white-space:nowrap}
   .toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--surface);border-radius:var(--r-panel);padding:14px 16px;font-size:15px}
   .toggle small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
   .switch{width:52px;height:32px;border-radius:99px;background:var(--border-2);border:none;position:relative;flex:none;transition:background .2s}
@@ -87,7 +90,6 @@
   .iline{font-family:"Space Grotesk",sans-serif;font-weight:500;font-size:22px;line-height:1.3;opacity:.16;transition:opacity .8s ease}
   .iline.on{opacity:1}
   .iline.first{font-family:Inter,sans-serif;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.14em;color:var(--muted)}
-  .iline.first.on{color:var(--muted)}
   .iline.goal{color:var(--lime)}
   .ifoot{display:flex;flex-direction:column;align-items:center;gap:10px}
   #ihint{font-size:13px;color:var(--muted)}
@@ -98,10 +100,6 @@
   .ptop .t{flex:1;min-width:0}
   .ptop b{font-family:"Space Grotesk",sans-serif;font-size:18px;display:block}
   .ptop small{color:var(--muted);font-size:13px}
-  .dashes{display:flex;gap:4px;margin-top:6px}
-  .dashes i{flex:1;max-width:34px;height:4px;border-radius:2px;background:var(--border-2)}
-  .dashes i.done{background:var(--lime)}
-  .dashes i.now{background:var(--lilac)}
   #play .stage{margin:0 14px}
   .log{flex:1;overflow-y:auto;padding:14px 14px 10px;display:flex;flex-direction:column;gap:8px;scroll-behavior:smooth}
   .msg{display:flex;gap:8px;align-items:flex-end;animation:pop .25s ease-out}
@@ -118,8 +116,8 @@
   .typing i{width:6px;height:6px;border-radius:50%;background:var(--muted);animation:blink 1s infinite}
   .typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
   @keyframes blink{50%{opacity:.25}}
-  .tray{background:var(--tray);border-top:1px solid var(--border);padding:12px 14px 16px;display:flex;flex-direction:column;gap:8px;border-radius:22px 22px 0 0}
-  .tray .label{margin-bottom:2px}
+  .tray{background:var(--tray);border-top:1px solid var(--border);padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px;border-radius:22px 22px 0 0}
+  .tray:empty{display:none}
   .opt{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;border:1.5px solid var(--border-2);background:var(--surface-2);border-radius:18px;padding:12px 14px;min-height:48px;font-size:15px;line-height:1.3;transition:border-color .15s,transform .1s}
   .opt:not(:disabled):hover{border-color:var(--lilac)}
   .opt:not(:disabled):active{transform:scale(.985)}
@@ -127,17 +125,23 @@
   .opt svg{width:18px;height:18px;flex:none;margin-top:1px;color:var(--lilac)}
   .opt:disabled{opacity:.4;cursor:default}
   .opt.picked{opacity:1;border-color:var(--lilac)}
+  /* the quiet Ask now / Head out row */
+  .decide{display:flex;gap:8px;margin-top:2px}
+  .decide button{flex:1;min-height:44px;border-radius:99px;background:transparent;border:1.5px solid var(--border-2);color:var(--muted);font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px}
+  .decide button svg{width:16px;height:16px}
+  .decide .askb{color:var(--lilac);border-color:#3b3456}
+  .decide button:not(:disabled):hover{border-color:var(--lilac);color:var(--text)}
+  .decide button:disabled{opacity:.4;cursor:default}
 
   /* ---------- THE MOMENT ---------- */
   #moment{flex-direction:column;min-height:100dvh;background:var(--bg-deep);padding-bottom:20px}
   #moment .stage{margin:0 14px}
   .vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 45%,rgba(8,8,11,.75) 100%)}
-  .timebar{margin:14px 14px 0;height:6px;border-radius:3px;background:var(--border);overflow:hidden}
-  .timebar i{display:block;height:100%;width:100%;background:var(--lime);border-radius:3px;transform-origin:left;transition:transform linear}
-  .mnarr{padding:14px 18px 2px;text-align:center}
+  .mnarr{padding:16px 18px 2px;text-align:center}
   .mnarr p{margin:0;font-size:16px;line-height:1.4}
   .mnarr small{display:block;margin-top:8px;color:var(--muted);font-size:13px}
   .asks{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px}
+  .asks:empty{display:none}
   .ask{display:flex;flex-direction:column;gap:10px;align-items:flex-start;text-align:left;background:var(--surface);border:1.5px solid var(--border-2);border-radius:20px;padding:14px;min-height:118px;font-size:14px;line-height:1.32}
   .ask .ic{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#2a2440;color:var(--lilac)}
   .ask .ic svg{width:19px;height:19px}
@@ -146,14 +150,14 @@
   .ask.picked{opacity:1;border-color:var(--lilac);background:#221f33}
   .mlog{display:flex;flex-direction:column;gap:8px;padding:0 14px}
   .mfoot{padding:14px}
+  .mfoot:empty{display:none}
 
   /* ---------- RESULTS ---------- */
   #result{flex-direction:column;gap:16px;padding:18px 16px 36px}
   .rtop{display:flex;align-items:center;gap:12px}
   .rtop .t{flex:1;color:var(--muted);font-size:14px}
   .heroc{border-radius:var(--r-card);padding:18px;color:var(--ink);display:flex;flex-direction:column;gap:12px}
-  .heroc.good{background:var(--lime)}
-  .heroc.bad{background:var(--coral)}
+  .heroc.t0{background:var(--t-ice)} .heroc.t1{background:var(--t-cool)} .heroc.t2{background:var(--t-warm)} .heroc.t3{background:var(--t-hot)}
   .heroc .said{display:flex;gap:8px;align-items:flex-end}
   .heroc .said img{width:28px;height:28px;border-radius:50%;image-rendering:pixelated;background:rgba(14,14,18,.2)}
   .heroc .said .bub{background:var(--ink);color:var(--text);padding:10px 14px;border-radius:20px;border-bottom-left-radius:6px;font-size:15px;line-height:1.38;max-width:85%}
@@ -164,13 +168,11 @@
   .heroc .score{text-align:right;flex:none}
   .heroc .score b{font-family:"Space Grotesk",sans-serif;font-size:48px;line-height:.9;display:block}
   .heroc .score small{font-size:12px;font-weight:600;opacity:.75}
-  .titlechip{align-self:flex-start;background:var(--ink);color:var(--text);font-size:13px;font-weight:600;padding:6px 12px;border-radius:99px}
-  .tiers{display:flex;gap:4px;flex-wrap:wrap}
-  .tiers span{font-size:11px;font-weight:600;padding:4px 8px;border-radius:99px;border:1px solid rgba(14,14,18,.3);opacity:.55}
-  .tiers span.on{background:var(--ink);color:var(--text);border-color:var(--ink);opacity:1}
+  .hchips{display:flex;gap:6px;flex-wrap:wrap}
+  .hchips span{background:var(--ink);color:var(--text);font-size:13px;font-weight:600;padding:6px 12px;border-radius:99px}
   .panel{background:var(--surface);border-radius:var(--r-panel);padding:16px}
   .panel h3{font-size:18px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  .aitag{font-family:Inter,sans-serif;font-size:11px;font-weight:700;color:var(--ink);background:var(--lilac);padding:3px 8px;border-radius:99px;letter-spacing:.02em}
+  .aitag{font-family:Inter,sans-serif;font-size:11px;font-weight:700;color:var(--ink);background:var(--lilac);padding:3px 8px;border-radius:99px}
   .gc{margin-top:12px;background:var(--bg);border-radius:18px;overflow:hidden;border:1px solid var(--border)}
   .gchead{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--border)}
   .stackav{display:flex}
@@ -178,8 +180,7 @@
   .stackav :first-child{margin-left:0}
   .gchead .t{flex:1;min-width:0}
   .gchead b{display:block;font-size:14px}
-  .gchead small{color:var(--muted);font-size:12px}
-  .gchead time{color:var(--muted);font-size:12px}
+  .gchead small,.gchead time{color:var(--muted);font-size:12px}
   .gcbody{display:flex;flex-direction:column;gap:6px;padding:12px}
   .gm{display:flex;flex-direction:column;max-width:82%;animation:pop .25s ease-out}
   .gm .who{font-size:11px;font-weight:700;margin:0 0 2px 10px}
@@ -192,14 +193,18 @@
   .timeline li{display:grid;grid-template-columns:28px 1fr;gap:10px;position:relative;padding-bottom:16px}
   .timeline li:not(:last-child)::before{content:"";position:absolute;left:13px;top:30px;bottom:2px;width:2px;background:var(--border)}
   .timeline li:last-child{padding-bottom:0}
+  .timeline li.mark{padding-bottom:12px}
+  .timeline li.mark .tl{align-self:center;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--lilac)}
   .tic{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;color:var(--ink)}
   .tic svg{width:15px;height:15px}
-  .tic.good{background:var(--lime)} .tic.miss,.tic.creep{background:var(--coral)} .tic.ok{background:var(--border-2);color:var(--text)} .tic.tic-ask{background:var(--lilac)} .tic.start{background:var(--surface-2);color:var(--muted)}
+  .tic.good{background:var(--lime)} .tic.miss,.tic.creep{background:var(--coral)} .tic.ok{background:var(--border-2);color:var(--text)}
+  .tic.tic-ask{background:var(--lilac)} .tic.start{background:var(--surface-2);color:var(--muted)}
+  .tic.win{width:14px;height:14px;margin:7px;background:transparent;border:2px solid var(--lilac)}
   .tl q{font-weight:500;quotes:"“" "”" "‘" "’";font-size:15px;line-height:1.35}
   .tl .act{font-style:italic;font-weight:500;font-size:15px}
   .tl .her{display:block;color:var(--muted);font-style:italic;font-size:13px;margin-top:3px}
   .tl .mt{display:inline-block;font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;margin-top:6px;background:var(--surface-2);color:var(--text)}
-  .tl .mt.up{color:var(--lime)} .tl .mt.down{color:var(--coral)} .tl .mt.askt{color:var(--lilac)}
+  .tl .mt.Hotter{color:var(--t-hot)} .tl .mt.Cooler{color:var(--t-ice)} .tl .mt.Holding{color:var(--muted)} .tl .mt.askt{color:var(--lilac)}
   .tl .why{display:block;font-size:13px;line-height:1.4;margin-top:6px;color:#C9C9D4}
   .scoreline{font-size:14px;line-height:1.5;color:var(--muted);margin:0;padding:0 4px}
   .scoreline b{color:var(--text)}
@@ -219,7 +224,7 @@
   <!-- HOME -->
   <section id="home" class="screen on" aria-label="Home">
     <div>
-      <h1 class="wordmark">read the<br>room<span>.</span></h1>
+      <h1 class="wordmark">cold<br>approach<span>.</span></h1>
       <p class="tagline">Get the number. Don't be weird about it.</p>
     </div>
     <div class="chips" id="homeChips"></div>
@@ -231,7 +236,7 @@
       <div><b>AI-voiced reactions</b><small id="aiNote">Checking…</small></div>
       <button class="switch" id="aiSwitch" role="switch" aria-checked="false" disabled aria-label="AI-voiced reactions"></button>
     </div>
-    <p class="foot">Her interest is hidden. Read her face, not a meter.</p>
+    <p class="foot">No meter. She is the readout.</p>
   </section>
 
   <!-- INTRO -->
@@ -245,7 +250,7 @@
   <section id="play" class="screen" aria-label="Conversation">
     <div class="ptop">
       <button class="iconbtn" id="pquit" aria-label="Back to home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <div class="t"><b id="pName"></b><small id="pBeat"></small><div class="dashes" id="pDashes"></div></div>
+      <div class="t"><b id="pName"></b><small id="pPlace"></small></div>
     </div>
     <div class="stage" id="pStage">
       <canvas id="pCanvas" role="img" aria-label=""></canvas>
@@ -259,16 +264,15 @@
   <section id="moment" class="screen" aria-label="The moment">
     <div class="ptop">
       <button class="iconbtn" id="mquit" aria-label="Back to home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <div class="t"><b>The moment</b><small id="mSub"></small><div class="dashes" id="mDashes"></div></div>
+      <div class="t"><b>The moment</b><small id="mSub"></small></div>
     </div>
     <div class="stage" id="mStage">
       <canvas id="mCanvas" role="img" aria-label=""></canvas>
       <div class="vignette"></div>
       <div class="cue"><span id="mCue" aria-live="polite"></span></div>
     </div>
-    <div class="timebar" aria-hidden="true"><i id="mTime"></i></div>
     <div class="mnarr"><p id="mNarr"></p><small>No meter. Trust your read.</small></div>
-    <div class="asks" id="asks" role="group" aria-label="How do you end it?"></div>
+    <div class="asks" id="asks" role="group" aria-label="What do you do?"></div>
     <div class="mlog" id="mlog" aria-live="polite"></div>
     <div class="mfoot" id="mfoot"></div>
   </section>
@@ -279,6 +283,7 @@
 <div class="toast" id="toast" role="status"></div>
 
 <script>
+/* @inline src/renderer.js */
 /* =====================================================================
    PIXEL RENDERER (ported from reference/character-template.html)
    One offscreen WebGL canvas renders the 180×100 scene; visible 2D
@@ -781,274 +786,636 @@ return {
   const c=CHARACTERS[charId],m=moodFor(c,mood,null);
   compose(c,m,false,0,m.gaze);draw(c,m.warm,0);
   if(crop)blit(target,crop[0],crop[1],crop[2],crop[3]);else blit(target);
-  lastPal=gl?lastPal:null;
  }
 };
 })();
 window.RTR=RTR;
+/* @end src/renderer.js */
+</script>
+<script>
+/* @inline src/engine.js */
+/* Cold Approach: game engine.
+   Pure functions, no DOM. Every function takes a state and returns a new one,
+   so the UI, the unit tests and the balance script all share the same rules.
+   Rules: docs/HANDOFF.md "How the game logic works". Numbers in the profile
+   and the band table are (tunable). */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.CAEngine = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
 
+  const STYLES = ["safe", "curious", "playful", "bold"];
+  const MAX_BEATS = 6;
+
+  /* score bands per ending: [floor, top] (tunable) */
+  const BANDS = {
+    number:        [80, 100],  // Got the number (number ask or blunt ask)
+    cleanExit:     [80, 100],
+    insta:         [65, 85],   // Swapped Instagrams on the first ask
+    instaBackup:   [55, 75],
+    missed:        [45, 65],   // Missed window
+    bowedOut:      [45, 60],   // Bowed out after a no
+    leftEarly:     [35, 50],
+    no:            [15, 40],   // Polite no
+    secondNo:      [5, 25],
+    screenshotted: [0, 15]
+  };
+  const ENDING_NAMES = {
+    number: "Got the number", cleanExit: "Clean exit", insta: "Swapped Instagrams",
+    instaBackup: "Instagram backup", missed: "Missed window", bowedOut: "Bowed out",
+    leftEarly: "Left early", no: "Polite no", secondNo: "Second no", screenshotted: "Screenshotted"
+  };
+  const TEMPS = ["Ice Cold", "Cool", "Warm", "Hot"];
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  /* shared cutoffs for mood and temperature: 0 closed/ice, 1 neutral/cool, 2 warm, 3 happy/hot */
+  const bucket = i => (i >= 65 ? 3 : i >= 50 ? 2 : i >= 35 ? 1 : 0);
+
+  /* ---------------- state ---------------- */
+  function newRun(sc) {
+    return {
+      interest: sc.start,
+      beatsPlayed: 0,
+      lastSparkBeat: null,   // beat number (1-based) of the latest spark
+      hadSpark: false,
+      safeStreak: 0,
+      creepCount: 0,
+      good: 0, miss: 0,      // counts for the score (creep is creepCount)
+      windowOpen: false,     // after the latest beat
+      windowExpired: false,  // a window has opened and closed
+      expiredAtBeat: null,   // beat after which it closed
+      closingSeen: false,    // she showed a closing signal
+      picks: [],
+      phase: "play",         // play | backup | over
+      result: null
+    };
+  }
+
+  /* call when a beat is shown to the player, so its signal counts as seen */
+  function present(sc, s, beatIndex) {
+    const b = sc.beats[beatIndex];
+    if (!b || b.signal !== "closing" || s.closingSeen) return s;
+    return { ...s, closingSeen: true };
+  }
+
+  /* ---------------- choices ---------------- */
+  /* Which branch a choice takes and what it does, before multipliers.
+     dIf choices branch on interest; bold lines also need interest >= boldMin. */
+  function branchOf(sc, s, c) {
+    let hi = true;
+    if (c.dIf) hi = s.interest >= c.dIf.min;
+    const boldMisfire = c.style === "bold" && s.interest < sc.profile.boldMin && hasLowBranch(c);
+    if (boldMisfire) hi = false;
+    if (c.dIf) {
+      return hi
+        ? { branch: "hi", d: c.dIf.hi, tag: c.tagHi || "good", r: c.rHi, c: c.cHi, why: c.whyHi, react: c.reactHi }
+        : { branch: "lo", d: c.dIf.lo, tag: "miss", r: c.rLo, c: c.cLo, why: c.whyLo, react: c.reactLo, boldMisfire };
+    }
+    if (!hi) return { branch: "lo", d: c.lo.d, tag: "miss", r: c.lo.r, c: c.lo.c, why: c.lo.why, react: c.lo.react, boldMisfire };
+    return { branch: "plain", d: c.d, tag: c.tag, r: c.r, c: c.c, why: c.why, react: c.react };
+  }
+  const hasLowBranch = c => !!(c.dIf || c.lo);
+
+  /* effect of the nth safe line in a row on a positive delta */
+  function applyStale(d, entry) {
+    if (entry === "full") return d;
+    if (entry === "half") return Math.floor(d / 2);
+    if (entry === "zero") return 0;
+    if (typeof entry === "number") return entry;   // fixed delta, e.g. -4
+    throw new Error("bad staleness entry: " + entry);
+  }
+
+  /* full resolution of a pick, without changing state */
+  function resolve(sc, s, c) {
+    const p = sc.profile, b = branchOf(sc, s, c);
+    let d = b.d;
+    const mult = p.styleMult[c.style];
+    if (mult == null) throw new Error("choice has no valid style: " + c.t);
+    if (d > 0) d = Math.floor(d * mult);
+    const safeStreak = c.style === "safe" ? s.safeStreak + 1 : 0;
+    let stale = null;
+    if (c.style === "safe" && d > 0) {
+      const st = p.staleness;
+      stale = st[Math.min(safeStreak - 1, st.length - 1)];
+      d = applyStale(d, stale);
+    }
+    const spark = !!c.spark && b.tag === "good";
+    return { ...b, d, baseD: b.d, style: c.style, act: !!c.act, spark, safeStreak, stale };
+  }
+
+  /* is the window open in this state? (spark + interest + recency + no creep + reopen rule) */
+  function windowIsOpen(sc, s) {
+    const w = sc.profile.window;
+    if (s.creepCount > 0 || !s.hadSpark || s.interest < w.min) return false;
+    if (s.beatsPlayed - s.lastSparkBeat >= w.length) return false;
+    if (!w.reopens && s.windowExpired) return false;
+    return true;
+  }
+
+  /* play a choice on the current beat */
+  function choose(sc, s, c) {
+    if (s.phase !== "play") throw new Error("not in play");
+    if (s.beatsPlayed >= sc.beats.length) throw new Error("no beats left");
+    const res = resolve(sc, s, c);
+    const beat = s.beatsPlayed + 1;
+    const before = s.interest;
+    const n = {
+      ...s,
+      interest: clamp(s.interest + res.d, 0, 100),
+      beatsPlayed: beat,
+      safeStreak: res.safeStreak,
+      creepCount: s.creepCount + (res.tag === "creep" ? 1 : 0),
+      good: s.good + (res.tag === "good" ? 1 : 0),
+      miss: s.miss + (res.tag === "miss" ? 1 : 0)
+    };
+    if (res.spark) { n.lastSparkBeat = beat; n.hadSpark = true; }
+    const open = windowIsOpen(sc, n);
+    let windowEvent = null;
+    if (open && !s.windowOpen) windowEvent = "opened";
+    if (!open && s.windowOpen) { windowEvent = "closed"; n.windowExpired = true; n.expiredAtBeat = beat; }
+    n.windowOpen = open;
+    n.picks = [...s.picks, {
+      beat, t: c.t, label: c.label, act: !!c.act, style: c.style, tag: res.tag, d: res.d, r: res.r, c: res.c, why: res.why,
+      react: res.react, spark: res.spark, branch: res.branch, boldMisfire: !!res.boldMisfire,
+      before, after: n.interest, moodBefore: bucket(before), moodAfter: bucket(n.interest), windowEvent
+    }];
+    return n;
+  }
+
+  /* ---------------- timing + endings ---------------- */
+  const canDecide = (sc, s) => s.phase === "play" && s.beatsPlayed >= 1;
+  const mustDecide = (sc, s) => s.phase === "play" && s.beatsPlayed >= Math.min(sc.beats.length, MAX_BEATS);
+
+  function timingClass(sc, s) {
+    const w = sc.profile.window;
+    if (s.creepCount > 0) return "off";
+    if (s.windowOpen) return "open";
+    if (s.interest >= w.min - 8) {
+      if (!s.hadSpark) return "close";                                   // slightly early
+      if (s.windowExpired && s.expiredAtBeat === s.beatsPlayed) return "close"; // slightly late
+    }
+    return "off";
+  }
+  /* for the timeline: early / late / never, so Results can explain the timing */
+  function timingDetail(sc, s) {
+    const t = timingClass(sc, s);
+    if (t === "open") return "inWindow";
+    if (t === "close") return s.hadSpark ? "slightlyLate" : "slightlyEarly";
+    if (s.creepCount > 0) return "afterCreep";
+    if (s.windowExpired) return "late";
+    return s.hadSpark ? "notWarmEnough" : "early";
+  }
+
+  /* kind: "number" | "insta" | "blunt". Returns the new state; state.phase is
+     "backup" after a close-call number no, else "over" with state.result set. */
+  function ask(sc, s, kind) {
+    if (!canDecide(sc, s)) throw new Error("can't ask yet");
+    const p = sc.profile, timing = timingClass(sc, s), i = s.interest;
+    const base = { ...s, askedKind: kind, askTiming: timing, askDetail: timingDetail(sc, s) };
+    if (kind === "number") {
+      if (timing === "open") return finish(sc, base, "number", { answer: "yes" });
+      if (timing === "close") {
+        const backupWorks = i >= p.instaMin && s.hadSpark;
+        return { ...base, phase: "backup", firstNo: backupWorks ? "warm" : "cool" };
+      }
+      return finish(sc, base, "no", { answer: "no" });
+    }
+    if (kind === "insta") {
+      const yes = i >= p.instaMin && (timing === "open" || (timing === "close" && s.hadSpark));
+      return finish(sc, base, yes ? "insta" : "no", { answer: yes ? "yes" : "no" });
+    }
+    if (kind === "blunt") {
+      const yes = timing === "open" && i >= p.bluntMin;
+      return finish(sc, base, yes ? "number" : "no", { answer: yes ? "yes" : "no", blunt: true });
+    }
+    throw new Error("unknown ask: " + kind);
+  }
+
+  /* after a close-call no: "insta" (backup) or "bow" (bow out) */
+  function backup(sc, s, pickKind) {
+    if (s.phase !== "backup") throw new Error("no backup pending");
+    const n = { ...s, phase: "play" };
+    if (pickKind === "bow") return finish(sc, n, "bowedOut", { backup: "bow" });
+    if (pickKind !== "insta") throw new Error("unknown backup: " + pickKind);
+    const yes = s.interest >= sc.profile.instaMin && s.hadSpark;
+    return finish(sc, n, yes ? "instaBackup" : "secondNo", { backup: "insta", answer: yes ? "yes" : "no" });
+  }
+
+  function headOut(sc, s) {
+    if (!canDecide(sc, s)) throw new Error("can't leave yet");
+    const base = { ...s, askedKind: "exit", askTiming: timingClass(sc, s), askDetail: timingDetail(sc, s) };
+    if (s.windowOpen) return finish(sc, base, "missed", {});
+    /* a creep pick turns a later clean exit into left early (decided Dec 3) */
+    const clean = s.creepCount === 0 && (s.beatsPlayed >= 3 || s.windowExpired || s.closingSeen);
+    return finish(sc, base, clean ? "cleanExit" : "leftEarly", {});
+  }
+
+  function score(ending, s) {
+    const [floor, top] = BANDS[ending], range = top - floor;
+    return floor + clamp(Math.round(range / 2) + 5 * s.good - 5 * s.miss - 12 * s.creepCount, 0, range);
+  }
+  function temperature(ending, interest) {
+    if (ending === "secondNo" || ending === "screenshotted") return 0;
+    let t = bucket(interest);
+    if (ending === "no") t = Math.min(t, 1);
+    return t;
+  }
+  function finish(sc, s, ending, extra) {
+    if (s.creepCount >= 2) ending = "screenshotted";   // overrides everything
+    const t = temperature(ending, s.interest);
+    return {
+      ...s, phase: "over",
+      result: { ending, name: ENDING_NAMES[ending], score: score(ending, s), band: BANDS[ending],
+                temperature: t, temperatureName: TEMPS[t], ...extra }
+    };
+  }
+
+  /* which scripted end line she says for a decision.
+     Returns [line, bodyLanguage]. */
+  function endLine(sc, s) {
+    const e = sc.end, r = s.result;
+    if (s.phase === "backup") return e.number.close[s.firstNo];
+    if (!r) return null;
+    if (r.backup === "bow") return e.exit.bowedOut;
+    if (r.backup === "insta") return r.answer === "yes" ? e.insta.yes : e.insta.no;
+    if (s.askedKind === "exit") return { missed: e.exit.missed, cleanExit: e.exit.clean, leftEarly: e.exit.leftEarly }[r.ending] || e.exit.clean;
+    const k = s.askedKind;
+    return r.answer === "yes" ? e[k].yes : e[k].no;
+  }
+  /* group chat fallback key for an ending */
+  function chatKey(r) {
+    return { number: "number", insta: "insta", instaBackup: "insta", cleanExit: "cleanExit", missed: "missed",
+             leftEarly: "leftEarly", bowedOut: "bowedOut", no: "no", secondNo: "no", screenshotted: "bad" }[r.ending];
+  }
+
+  /* ---------------- timeline (Results "How you read her") ---------------- */
+  /* relative tag per pick: never a number */
+  const pickTag = pk => (pk.after > pk.before ? "Hotter" : pk.after < pk.before ? "Cooler" : "Holding");
+
+  /* where the window opened / closed and how the decision landed against it.
+     Window beats are "open after beat N". Returns { kind, openedAfter, closedAfter, beatsLate, text }. */
+  const NUM = ["zero", "one", "two", "three", "four", "five", "six"];
+  const beatsWord = n => (NUM[n] || n) + (n === 1 ? " beat" : " beats");
+  function timingStory(sc, s) {
+    const n = s.beatsPlayed, picks = s.picks;
+    const opened = picks.filter(p => p.windowEvent === "opened").pop() || null;
+    const closed = opened ? picks.find(p => p.beat > opened.beat && p.windowEvent === "closed") || null : null;
+    const name = p => p.label || (p.act ? p.t.replace(/\.$/, "").toLowerCase() : `“${p.t}”`);
+    const base = { openedAfter: opened ? opened.beat : null, closedAfter: closed ? closed.beat - 1 : null, beatsLate: 0 };
+    const leaving = s.askedKind === "exit";
+    if (s.creepCount > 0) {
+      const c = picks.find(p => p.tag === "creep");
+      return { ...base, kind: "creep", text: `After ${name(c)}, there was no right moment left.` };
+    }
+    if (s.windowOpen) {
+      return { ...base, kind: "inWindow",
+        text: leaving ? `Your window opened right after ${name(opened)}, and you left while it was open.`
+                      : `You asked inside your window, right after ${name(opened)}.` };
+    }
+    if (closed) {
+      const late = n - base.closedAfter;
+      return { ...base, kind: "late", beatsLate: late,
+        text: `Your window was right after ${name(opened)}. You stayed ${beatsWord(late)} too long.` +
+              (leaving ? " Leaving once it had passed was the right call." : "") };
+    }
+    if (!s.hadSpark) {
+      return { ...base, kind: "early",
+        text: leaving ? "Nothing had sparked yet, so there was no moment to miss." : "You asked before anything had really sparked." };
+    }
+    return { ...base, kind: "neverWarm",
+      text: leaving ? "She never warmed up enough for a window, so heading out was a fair read."
+                    : "There were good moments, but she never warmed up enough for a window." };
+  }
+
+  /* ---------------- script validation ---------------- */
+  function validate(sc) {
+    const errs = [], p = sc.profile;
+    STYLES.forEach(k => { if (typeof p.styleMult[k] !== "number") errs.push("profile.styleMult." + k); });
+    ["boldMin", "instaMin", "bluntMin"].forEach(k => { if (typeof p[k] !== "number") errs.push("profile." + k); });
+    if (!Array.isArray(p.staleness) || !p.staleness.length) errs.push("profile.staleness");
+    if (!p.window || typeof p.window.min !== "number" || typeof p.window.length !== "number") errs.push("profile.window");
+    if (sc.beats.length < 1 || sc.beats.length > MAX_BEATS) errs.push("beats: 1–" + MAX_BEATS);
+    sc.beats.forEach((b, bi) => {
+      if (b.choices.length < 3 || b.choices.length > 4) errs.push(`beat ${bi + 1}: needs 3–4 choices`);
+      b.choices.forEach(c => {
+        const at = `beat ${bi + 1} "${c.t}"`;
+        if (!STYLES.includes(c.style)) errs.push(at + ": style");
+        if (c.dIf) { ["rHi", "cHi", "whyHi", "cLo", "whyLo"].forEach(k => { if (typeof c[k] !== "string") errs.push(at + ": " + k); }); }
+        else {
+          if (typeof c.d !== "number") errs.push(at + ": d");
+          if (!["good", "ok", "miss", "creep"].includes(c.tag)) errs.push(at + ": tag");
+          if (typeof c.c !== "string" || typeof c.why !== "string") errs.push(at + ": c/why");
+          if (c.style === "bold" && (c.tag === "good" || c.tag === "ok") && !c.lo) errs.push(at + ": bold line needs a lo branch");
+        }
+        if (c.spark && !c.dIf && c.tag !== "good") errs.push(at + ": spark on a non-good line never fires");
+      });
+    });
+    const e = sc.end || {};
+    const need = [["number", "yes"], ["number", "no"], ["insta", "yes"], ["insta", "no"], ["blunt", "yes"], ["blunt", "no"],
+                  ["exit", "clean"], ["exit", "missed"], ["exit", "leftEarly"], ["exit", "bowedOut"]];
+    need.forEach(([a, b]) => { if (!e[a] || !Array.isArray(e[a][b])) errs.push(`end.${a}.${b}`); });
+    if (!e.number || !e.number.close || !e.number.close.warm || !e.number.close.cool) errs.push("end.number.close.{warm,cool}");
+    ["number", "insta", "cleanExit", "missed", "leftEarly", "bowedOut", "no", "bad"].forEach(k => {
+      if (!sc.groupChatFallback || !Array.isArray(sc.groupChatFallback[k])) errs.push("groupChatFallback." + k);
+    });
+    return errs;
+  }
+
+  return {
+    STYLES, MAX_BEATS, BANDS, ENDING_NAMES, TEMPS, bucket,
+    newRun, present, resolve, choose, windowIsOpen, timingClass, timingDetail,
+    canDecide, mustDecide, ask, backup, headOut, score, temperature, endLine, chatKey, pickTag, timingStory, validate
+  };
+});
+/* @end src/engine.js */
+</script>
+<script>
+/* @inline src/scenarios/maya.js */
+/* Maya · The Line at Grindhouse. Approved Dec 3.
+   Beats 1–4 are converted from reference/prototype-digits.html (lines kept unless noted);
+   beats 5–6 and the ending lines are new. See docs/scripts/maya.md for the readable version. */
+(function (root, data) {
+  if (typeof module === "object" && module.exports) module.exports = data;
+  else (root.CA_SCENARIOS = root.CA_SCENARIOS || {}).maya = data;
+})(typeof self !== "undefined" ? self : this, {
+  id: "coffee", title: "The Line at Grindhouse", place: "Coffee shop, 8:42 a.m.", start: 40,
+  char: {
+    name: "Maya", pronouns: "she/her", sheet: "maya",
+    personality: "Brand designer in her late 20s. Dry, quick wit. Friendly but busy: she has a client call in 20 minutes. Likes specific, observant humor; dislikes being crowded or complimented on looks by strangers."
+  },
+  profile: {
+    styleMult: { safe: 1.0, curious: 1.0, playful: 1.25, bold: 1.25 },
+    boldMin: 50,
+    staleness: ["full", "half", -4],
+    window: { min: 55, length: 2, reopens: false },
+    instaMin: 50, bluntMin: 70
+  },
+  groupChat: { name: "coffee & chaos", friends: ["Priya", "Dee"], time: "8:51 AM" },
+  introLines: [
+    "Grindhouse Coffee. 8:42 a.m.",
+    "The line is long. Everyone is tired.",
+    "The woman in front of you is squinting at the menu board.",
+    "Every drink on it has been renamed something unhinged.",
+    "Your goal: read her. If the moment's there, ask."   // wording from DESIGN.md §3.2
+  ],
+  intro: "You're in line at Grindhouse Coffee. The woman in front of you is squinting at a menu board where every drink has been renamed something unhinged.",
+  cues: ["arms crossed, eyes on her phone", "polite, half-turned toward the menu", "relaxed, keeps glancing back at you", "turned fully toward you, laughing easily"],
+  /* Approved extension: body-language lines she adds the moment the hidden window opens or closes,
+     so the timing is always readable from her, whichever route opened it. */
+  windowCues: {
+    opened: "lingers, in no hurry to turn back around",
+    closed: "glances at the time again"
+  },
+  beats: [
+    { npc: "Okay, what is a “Cloud Velvet Moment”?", choices: [
+      { t: "I think it's a latte that went to therapy.", style: "playful", d: 12, tag: "good",
+        r: "Ha! It's definitely been through something.", c: "snorts, turns halfway toward you",
+        why: "Riffing on what's right in front of you is the easiest, lowest-pressure opener." },
+      { t: "Hey, you're really pretty.", label: "the “you're really pretty”", style: "bold", d: -12, tag: "creep",
+        r: "…Thanks.", c: "turns back to the menu board",
+        why: "Leading with looks puts a stranger on the spot. There's no good reply to it." },
+      { t: "Smile and say nothing.", act: true, style: "safe", d: 1, tag: "ok",
+        r: "", c: "gives a polite half-smile, then checks her phone",
+        why: "Not wrong, just a missed opening. She asked a question out loud." },
+      { t: "You look like you need coffee more than I do.", style: "playful", d: -4, tag: "miss",
+        r: "Wow. Rough morning, yes. But wow.", c: "half-laughs, mostly not",
+        why: "Teasing a stranger about how they look tired lands as an insult." }
+    ]},
+    { narr: "The line hasn't moved. She checks the time.", npc: "I have a client call in twenty minutes and this line is personally attacking me.", choices: [
+      { t: "Go ahead of me. I'm in no rush.", style: "safe", d: 10, tag: "good",
+        r: "Seriously? You're a lifesaver.", c: "steps ahead, then turns back so you're still talking",
+        why: "You read her problem and solved it. Generous without asking for anything back." },
+      { t: "What's the call about?", style: "curious", d: 5, tag: "ok",
+        r: "A dental office that wants their brand to feel “edgy.”", c: "rolls her eyes, smiling",
+        why: "Fine curiosity. Asking about her shows interest." },
+      { t: "Skip it. Hang out with me instead.", style: "playful", d: -10, tag: "miss",
+        r: "Yeah… no.", c: "laughs, but it ends quickly",
+        why: "Telling someone to blow off work for a stranger reads as pushy, even as a joke." },
+      { t: "Tell her all about your own rough morning.", act: true, style: "safe", d: -6, tag: "miss",
+        r: "Mm. Yeah.", c: "nods, eyes drifting to the clock",
+        why: "She shared a stress and you made it about you. Conversation is a volley, not a monologue." }
+    ]},
+    { narr: "The barista calls out: “Oat latte for… Myra?”", npc: "That's me. Apparently.", choices: [
+      { t: "Myra. Mysterious. New name, new life.", label: "the Myra bit", style: "playful", spark: true, d: 10, tag: "good",
+        r: "Myra doesn't have a client call. Myra is free.", c: "plays along, grinning",
+        why: "Playful, and you gave her a bit to run with." },
+      { t: "Is that not your name?", style: "safe", d: 4, tag: "ok",
+        r: "It's Maya. Close enough at this hour.", c: "shrugs good-naturedly",
+        why: "Gets you her name, which is nice, but it's a bit flat." },
+      { t: "Loudly correct the barista for her.", act: true, style: "bold", d: -6, tag: "miss",
+        r: "It's fine! Really. It's fine.", c: "winces, cheeks a little pink",
+        why: "Making a scene on someone's behalf is embarrassing for them, not chivalrous." },
+      /* NEW, depends on her state (bold, boldMin 50) */
+      { t: "For the record, I'd have gotten your name right.", label: "the name line", style: "bold", spark: true, d: 8, tag: "good",
+        r: "Smooth. Okay. It's Maya, for the record.", c: "grins, turning back toward you",
+        why: "A little confident, aimed at the moment and not at her looks. It lands because she's already enjoying this.",
+        lo: { d: -4, r: "Okay…?", c: "half-smiles, unsure what to do with that",
+              why: "Confident lines need some warmth banked first. Before that, it's a stranger being smooth at you." } }
+    ]},
+    { narr: "She's at the lid station, juggling her laptop bag and drink.", npc: null, choices: [
+      { t: "Is that pin on your bag a tiny fried egg?", label: "the egg pin", style: "curious", spark: true, d: 7, tag: "good",
+        r: "It is. He's my emotional support egg.", c: "lights up, taps the pin",
+        why: "A specific, non-physical observation. It shows you notice her, not just her looks." },
+      /* CHANGED from "Good luck making that dentist edgy.": the dentist only comes up if you asked about the call */
+      { t: "Good luck on the call. You survived the line, you can survive a client.", label: "the good-luck callback", style: "playful", spark: true, d: 7, tag: "good",
+        r: "Honestly? The line was worse.", c: "laughs, sipping her latte",
+        why: "Callbacks show you were actually listening." },
+      /* NEW action, depends on her state: sometimes the best move doesn't need a line */
+      { t: "Steady her cup while she wrestles the lid.", label: "steadying her cup", act: true, style: "safe", spark: true,
+        dIf: { min: 50, hi: 7, lo: -4 },
+        rHi: "Oh, thank you. I'm two hands short today.", cHi: "lets you, then smiles up at you",
+        whyHi: "Small, practical help, offered once she's comfortable with you. Sometimes the best move doesn't need a line.",
+        rLo: "I've got it, I've got it.", cLo: "pulls the cup a little closer",
+        whyLo: "Reaching into a stranger's space before she's warmed up reads as crowding, even when you mean well." },
+      { t: "I'm here most mornings, by the way.", style: "safe", d: 3, tag: "ok",
+        r: "Noted.", c: "small, neutral smile",
+        why: "Harmless, but it's slightly ambiguous whether it's an invite or a schedule." }
+    ]},
+    /* NEW */
+    { narr: "Lid on. She glances at her phone.", npc: "Fourteen minutes. That's enough time to walk there and panic.", choices: [
+      { t: "Fourteen minutes is basically a vacation.", label: "the vacation line", style: "playful", spark: true, d: 6, tag: "good",
+        r: "That is a deeply unhinged way to see it. I'm taking it.", c: "laughs, tucks the phone away",
+        why: "Reframing her stress as a joke she can borrow. Light, and it's about her situation." },
+      { t: "What does panicking look like for you?", style: "curious", d: 4, tag: "ok",
+        r: "Fonts. I panic about fonts.", c: "smiles, adjusting her bag",
+        why: "Fine follow-up, though it keeps her thinking about the stress." },
+      { t: "Want company on the walk?", label: "offering to walk with her", style: "bold", spark: true,
+        dIf: { min: 62, hi: 6, lo: -6 },
+        rHi: "…It's two blocks. Sure, why not.", cHi: "holds the door, waits for you",
+        whyHi: "It only works because she's clearly enjoying this. You asked rather than assumed, and a no would've been easy.",
+        rLo: "Oh, I'm good. Thanks though.", cLo: "steps half a step back",
+        whyLo: "Inviting yourself along before she's that into it puts her in the awkward spot of saying no." },
+      { t: "Good luck. Seriously.", style: "safe", d: 3, tag: "ok",
+        r: "Thanks.", c: "nods, already half-turned to the door",
+        why: "Kind, but it sounds like a goodbye, and she takes it as one." }
+    ]},
+    /* NEW: closing beat */
+    { narr: "She's at the door, one hand on the handle.", npc: "Okay, I actually have to go. This was weirdly fun.", signal: "closing", choices: [
+      { t: "Same. Go crush it.", style: "safe", d: 4, tag: "good",
+        r: "I will. Probably.", c: "smiles, pushing the door open",
+        why: "Matching her energy and letting her go easily. Exactly right for a goodbye." },
+      { t: "Go. Before the line comes back for you.", label: "the door joke", style: "playful", spark: true, d: 5, tag: "good",
+        r: "Ha. It knows where I live.", c: "grins back at you over her shoulder",
+        why: "One last callback on her way out. It leaves her smiling." },
+      { t: "Wait, one more thing…", style: "bold", d: -5, tag: "miss",
+        r: "…Yes?", c: "pauses, hand still on the door",
+        why: "Stalling someone who's leaving puts pressure on them. If you've got something to say, just say it." },
+      { t: "Follow her out, still talking.", label: "following her out", act: true, style: "bold", d: -10, tag: "creep",
+        r: "Okay, I really do have to go…", c: "walks a little faster",
+        why: "Crowding someone who's leaving is the fastest way to feel creepy. Let them set the distance." }
+    ]}
+  ],
+  askNarr: "She's half out the door. Whatever you say next is the last thing you say.",
+  end: {
+    number: {
+      yes: ["Sure. Text me something better than “hey.”", "types her number into your phone, grinning"],
+      /* close-call no: the face is the clue. warm = an Instagram backup would work, cool = it won't */
+      close: {
+        warm: ["Oh! Ha. Not today, I think. But… not a no-no.", "smiles, a little regretful, not leaving yet"],
+        cool: ["Oh. Um, I'm gonna pass. Sorry.", "takes a small step back"]
+      },
+      no: ["That's sweet, but I'm gonna pass. Have a good one though.", "gives a small, apologetic wave"]
+    },
+    insta: {
+      yes: ["@mayamakesthings. Don't judge the client work.", "holds up her phone so you can scan it"],
+      no: ["I keep that pretty private, sorry.", "pockets her phone, already turning to go"]
+    },
+    blunt: {
+      yes: ["…Bold. Okay, fine. You earned it.", "laughs and takes your phone"],
+      no: ["Wow. Straight to it. No.", "already halfway out the door"]
+    },
+    exit: {
+      clean: ["Thanks! You too.", "smiles and heads out, phone to her ear"],
+      missed: ["Oh! Yeah. You too.", "lingers a second, like she expected more"],
+      leftEarly: ["Oh. Okay. Bye?", "blinks, then turns back to the menu"],
+      bowedOut: ["It really was. Good luck with your day.", "gives a small, genuine wave on her way out"]
+    }
+  },
+  /* {line} = a line the player said; messages with {line} are skipped if there's nothing to quote,
+     alt:true messages appear only then. */
+  groupChatFallback: {
+    number: [
+      { from: "me", text: "ok so i met a guy in line at grindhouse. at 8:42am. against my will" },
+      { from: "me", text: "he said \"{line}\" and i actually laughed out loud" },
+      { from: "me", text: "anyway i gave him my number. who am i" },
+      { from: "Priya", text: "a man who's funny before coffee?? in this economy" },
+      { from: "Dee", text: "if his first text is \"hey\" you're legally allowed to block him" }
+    ],
+    insta: [
+      { from: "me", text: "swapped instas with a guy from the grindhouse line" },
+      { from: "me", text: "he said \"{line}\" which. fine. was funny" },
+      { from: "Dee", text: "insta is the new number. low commitment. love that for you" },
+      { from: "Priya", text: "check if he posts sunsets with quotes before you get attached" }
+    ],
+    cleanExit: [
+      { from: "me", text: "talked to a guy in the grindhouse line for like ten minutes" },
+      { from: "me", text: "then he just said have a good one and left. respectfully" },
+      { from: "Priya", text: "a man who leaves when it's time to leave. rare" },
+      { from: "Dee", text: "honestly the dream. pleasant stranger, zero follow-up" }
+    ],
+    missed: [
+      { from: "me", text: "ok there was a guy in line at grindhouse and it was going GOOD" },
+      { from: "me", text: "and then he just. said bye. and left??" },
+      { from: "Dee", text: "the courage of a man to simply not ask" },
+      { from: "Priya", text: "maybe he's shy. maybe he's scared of you. we'll never know" }
+    ],
+    leftEarly: [
+      { from: "me", text: "a guy in line made one joke and then left. like mid conversation" },
+      { from: "me", text: "i turned around to answer and he was gone" },
+      { from: "Priya", text: "a hit and run comedian" },
+      { from: "Dee", text: "respect the commitment to the bit honestly" }
+    ],
+    bowedOut: [
+      { from: "me", text: "a guy at grindhouse asked for my number and i said not right now" },
+      { from: "me", text: "and he was totally cool about it?? said it was nice meeting me and left" },
+      { from: "Priya", text: "a man who takes a no gracefully. put him in a museum" },
+      { from: "Dee", text: "ok but are you kind of regretting it" }
+    ],
+    no: [
+      { from: "me", text: "a guy in line at grindhouse just asked for my number" },
+      { from: "me", text: "i said no. he was nice about it at least" },
+      { from: "me", text: "ugh. my call starts in six minutes" },
+      { from: "Dee", text: "sending you a muffin in solidarity" },
+      { from: "Priya", text: "go crush the call. forget him" }
+    ],
+    bad: [
+      { from: "me", text: "a guy in line at grindhouse just said \"{line}\"" },
+      { from: "me", alt: true, text: "a guy in line at grindhouse could not read the room" },
+      { from: "me", text: "ugh. men. i have a call in six minutes" },
+      { from: "Dee", text: "sending you a muffin in solidarity" },
+      { from: "Priya", text: "screenshot saved. for science" }
+    ]
+  }
+});
+/* @end src/scenarios/maya.js */
+</script>
+<script>
 /* =====================================================================
-   SCENARIO CONTENT (from reference/prototype-digits.html)
+   COLD APPROACH: UI. All rules live in CAEngine (src/engine.js);
+   this file only shows things and feeds the player's picks in.
    ===================================================================== */
-const ASK=[
-  {k:"number", t:"I've really liked talking with you. Could I get your number?", tag:"ask", icon:"phone"},
-  {k:"insta",  t:"Want to swap Instagrams?", tag:"ask", icon:"insta"},
-  {k:"exit",   t:"It was really nice meeting you. Have a good one.", tag:"ask", icon:"wave"},
-  {k:"blunt",  t:"So. Your number. Let's have it.", tag:"ask", icon:"bolt"}
+const E=window.CAEngine;
+const ROOMS=[
+  {sc:CA_SCENARIOS.maya},
+  {soon:true, charId:"june", name:"June", title:"Second-Hand Feelings"},
+  {soon:true, charId:"sam", name:"Sam", title:"Plus-One, Minus Plan"}
 ];
-const THRESH={number:60, insta:52, blunt:78};
-const FRIENDS=["Priya","Dee"];   // shared across every character (decided Dec 1)
+const PLAYABLE=ROOMS.filter(r=>r.sc).map(r=>r.sc);
 const FRIEND_COLORS={Priya:"#B69CFF", Dee:"#FF8A5B"};
-
-const SCENARIOS=[
-{
-  id:"coffee", charId:"maya", title:"The Line at Grindhouse", place:"Coffee shop, 8:42 a.m.", start:40,
-  char:{name:"Maya", pronouns:"she/her",
-        personality:"Brand designer in her late 20s. Dry, quick wit. Friendly but busy: she has a client call in 20 minutes. Likes specific, observant humor; dislikes being crowded or complimented on looks by strangers."},
-  groupChat:{name:"coffee & chaos", friends:FRIENDS, time:"8:51 AM"},
-  introLines:["Grindhouse Coffee. 8:42 a.m.","The line is long. Everyone is tired.","The woman in front of you is squinting at the menu board.","Every drink on it has been renamed something unhinged.","Your goal: read the room. If it's there, leave with her number."],
-  intro:"You're in line at Grindhouse Coffee. The woman in front of you is squinting at a menu board where every drink has been renamed something unhinged.",
-  cues:["arms crossed, eyes on her phone","polite, half-turned toward the menu","relaxed, keeps glancing back at you","turned fully toward you, laughing easily"],
-  beats:[
-    {npc:"Okay, what is a “Cloud Velvet Moment”?", choices:[
-      {t:"I think it's a latte that went to therapy.", d:12, tag:"good", r:"Ha! It's definitely been through something.", c:"snorts, turns halfway toward you", why:"Riffing on what's right in front of you is the easiest, lowest-pressure opener."},
-      {t:"Hey, you're really pretty.", d:-12, tag:"creep", r:"…Thanks.", c:"turns back to the menu board", why:"Leading with looks puts a stranger on the spot. There's no good reply to it."},
-      {t:"Smile and say nothing.", act:true, d:1, tag:"ok", r:"", c:"gives a polite half-smile, then checks her phone", why:"Not wrong, just a missed opening. She asked a question out loud."},
-      {t:"You look like you need coffee more than I do.", d:-4, tag:"miss", r:"Wow. Rough morning, yes. But wow.", c:"half-laughs, mostly not", why:"Teasing a stranger about how they look tired lands as an insult."}
-    ]},
-    {narr:"The line hasn't moved. She checks the time.", npc:"I have a client call in twenty minutes and this line is personally attacking me.", choices:[
-      {t:"Go ahead of me. I'm in no rush.", d:10, tag:"good", r:"Seriously? You're a lifesaver.", c:"steps ahead, then turns back so you're still talking", why:"You read her problem and solved it. Generous without asking for anything back."},
-      {t:"What's the call about?", d:5, tag:"ok", r:"A dental office that wants their brand to feel “edgy.”", c:"rolls her eyes, smiling", why:"Fine curiosity. Asking about her shows interest."},
-      {t:"Skip it. Hang out with me instead.", d:-10, tag:"miss", r:"Yeah… no.", c:"laughs, but it ends quickly", why:"Telling someone to blow off work for a stranger reads as pushy, even as a joke."},
-      {t:"Tell her all about your own rough morning.", act:true, d:-6, tag:"miss", r:"Mm. Yeah.", c:"nods, eyes drifting to the clock", why:"She shared a stress and you made it about you. Conversation is a volley, not a monologue."}
-    ]},
-    {narr:"The barista calls out: “Oat latte for… Myra?”", npc:"That's me. Apparently.", choices:[
-      {t:"Myra. Mysterious. New name, new life.", d:10, tag:"good", r:"Myra doesn't have a client call. Myra is free.", c:"plays along, grinning", why:"Playful, and you gave her a bit to run with."},
-      {t:"Is that not your name?", d:4, tag:"ok", r:"It's Maya. Close enough at this hour.", c:"shrugs good-naturedly", why:"Gets you her name, which is nice, but it's a bit flat."},
-      {t:"Loudly correct the barista for her.", act:true, d:-6, tag:"miss", r:"It's fine! Really. It's fine.", c:"winces, cheeks a little pink", why:"Making a scene on someone's behalf is embarrassing for them, not chivalrous."}
-    ]},
-    {narr:"She's at the lid station, juggling her laptop bag and drink.", npc:null, choices:[
-      {t:"Is that pin on your bag a tiny fried egg?", d:7, tag:"good", r:"It is. He's my emotional support egg.", c:"lights up, taps the pin", why:"A specific, non-physical observation. It shows you notice her, not just her looks."},
-      {t:"Good luck making that dentist edgy.", d:8, tag:"good", r:"Thank you. I'm thinking skulls with perfect teeth.", c:"laughs, sipping her latte", why:"Callbacks show you were actually listening."},
-      {t:"Follow her to the door, still talking.", act:true, d:-10, tag:"creep", r:"Okay, I really do have to go…", c:"walks a little faster", why:"Crowding someone who's leaving is the fastest way to feel creepy. Let them set the distance."},
-      {t:"I'm here most mornings, by the way.", d:3, tag:"ok", r:"Noted.", c:"small, neutral smile", why:"Harmless, but it's slightly ambiguous whether it's an invite or a schedule."}
-    ]}
-  ],
-  askNarr:"Her drink's ready. She's got maybe thirty seconds before she has to go.",
-  end:{
-    number:{yes:["Sure. Text me something better than “hey.”","types her number into your phone, grinning"], no:["That's sweet, but I'm gonna pass. Have a good one though.","gives a small, apologetic wave"]},
-    insta:{yes:["@mayamakesthings. Don't judge the dentist content.","holds up her phone so you can scan it"], no:["I keep that pretty private, sorry.","pockets her phone"]},
-    blunt:{yes:["…Bold. Okay, fine. You earned it.","laughs and takes your phone"], no:["Wow. Straight to it. No.","already halfway out the door"]},
-    exit:{high:["Oh! Yeah. You too.","lingers a second, like she expected more"], low:["Thanks! You too.","smiles and heads out, phone to her ear"]}
-  },
-  /* {line} = a line the player actually said; {got} = "my number" / "my insta".
-     Messages using {line} are skipped if there's no line to quote; alt:true messages only show then. */
-  groupChatFallback:{
-    good:[
-      {from:"me", text:"ok so i met a guy in line at grindhouse. at 8:42am. against my will"},
-      {from:"me", text:"he said \"{line}\" and i actually laughed out loud"},
-      {from:"me", text:"anyway i gave him {got}. who am i"},
-      {from:"Priya", text:"a man who's funny before coffee?? in this economy"},
-      {from:"Dee", text:"if his first text is \"hey\" you're legally allowed to block him"}
-    ],
-    exit:[
-      {from:"me", text:"talked to a guy in the grindhouse line for like ten minutes"},
-      {from:"me", text:"then he just said have a good one and left. respectfully??"},
-      {from:"Priya", text:"a man who leaves when it's time to leave. rare"},
-      {from:"Dee", text:"honestly the dream. pleasant stranger, zero follow-up"}
-    ],
-    bad:[
-      {from:"me", text:"a guy in line at grindhouse just said \"{line}\""},
-      {from:"me", alt:true, text:"a guy in line at grindhouse could not read the room"},
-      {from:"me", text:"ugh. men. my call starts in six minutes"},
-      {from:"Dee", text:"sending you a muffin in solidarity"},
-      {from:"Priya", text:"go make that dentist edgy. forget him"}
-    ]
-  }
-},
-{
-  id:"books", charId:"june", title:"Second-Hand Feelings", place:"Used bookstore, Tuesday evening", start:35,
-  char:{name:"June", pronouns:"she/her",
-        personality:"Marine biology grad student, studies octopuses. Shy and soft-spoken, opens up when someone is genuinely curious. Overwhelmed by loud or pushy energy. Gentle, nerdy humor."},
-  groupChat:{name:"book club (unofficial)", friends:FRIENDS, time:"7:58 PM"},
-  introLines:["A used bookstore. Tuesday evening.","It smells like old paper and somebody's umbrella.","You're in the sci-fi aisle, hunting for nothing in particular.","You reach for a faded paperback.","So does the woman in the green sweater next to you.","Your goal: read the room. If it's there, leave with her number."],
-  intro:"You're in the sci-fi aisle of a cramped used bookstore. You and a woman in a green sweater reach for the same faded paperback at the exact same time.",
-  cues:["edging toward the next aisle","quiet, thumbing the book's pages","smiling at the floor, but staying put","making eye contact, talking with her hands"],
-  beats:[
-    {npc:"Oh! Sorry. Sorry.", choices:[
-      {t:"Go ahead, you got there first.", d:10, tag:"good", r:"Are you sure? It's been out of print forever.", c:"blinks, then smiles", why:"Low-stakes generosity. It gives a shy person an easy win."},
-      {t:"Fight you for it.", d:6, tag:"good", r:"I'd lose. I'd absolutely lose.", c:"laughs, surprised", why:"Light, obviously-a-joke banter breaks the awkwardness."},
-      {t:"Snatch it. “Snooze you lose.”", act:true, d:-10, tag:"miss", r:"Oh. Okay. Enjoy.", c:"retreats a step", why:"Starting with a win at her expense makes the rest an uphill climb."},
-      {t:"Is it any good?", d:5, tag:"ok", r:"I've heard it's weird. Good weird.", c:"turns the cover toward you", why:"Solid, easy question."}
-    ]},
-    {narr:"She's holding the book. There's a pause.", npc:null, choices:[
-      {t:"What have you been reading lately?", d:8, tag:"good", r:"Honestly? Mostly papers about cephalopods. This is my break.", c:"perks up", why:"Open question about her interests. Shy people need an invitation, not pressure."},
-      {t:"Fill the silence. Fill all of it.", act:true, d:-5, tag:"miss", r:"Ha. Yeah.", c:"nods, shifts her weight back", why:"Silence isn't failure. Rushing to fill it can steamroll a quiet person."},
-      {t:"You're shy, huh?", d:-8, tag:"miss", r:"I… guess?", c:"goes red, crosses her arms", why:"Pointing out someone's shyness makes them more self-conscious, not less."},
-      {t:"If you like weird sci-fi, you'd love the one with the sentient lighthouse.", d:6, tag:"good", r:"Wait, a sentient lighthouse? Okay, I need that.", c:"leans in a little", why:"A specific recommendation gives her something to react to."}
-    ]},
-    {npc:"Sorry, I get going about octopuses. I study them. Professionally. Which sounds fake.", choices:[
-      {t:"Wait, are they actually as smart as people say?", d:12, tag:"good", r:"Smarter. One at our lab learned to turn off a light by squirting it.", c:"talks with her hands, totally animated", why:"Real curiosity about what someone loves is the single strongest move in the game."},
-      {t:"Ew, I hate seafood.", d:-4, tag:"miss", r:"Oh. Well, they're, um, not for eating. In my lab.", c:"laughs awkwardly", why:"She shared her passion and you steered straight to dinner."},
-      {t:"So you're basically Aquaman.", d:3, tag:"ok", r:"Aquaman wishes. They'd never listen to him.", c:"grins", why:"Cute joke, keeps it light."},
-      {t:"Check your phone while she talks.", act:true, d:-10, tag:"miss", r:"…Anyway.", c:"trails off, looks at the shelf", why:"Nothing says “I'm not listening” like a phone."}
-    ]},
-    {narr:"A voice over the speaker: “We close in ten minutes, folks.”", npc:null, choices:[
-      {t:"Thanks for the octopus facts. Genuinely.", d:7, tag:"good", r:"Thanks for asking. People usually glaze over.", c:"smiles right at you", why:"Telling someone you enjoyed talking makes it feel safe to keep going."},
-      {t:"Guess we're getting kicked out.", d:2, tag:"ok", r:"Exiled. Together.", c:"small smile", why:"Fine, neutral."},
-      {t:"You're coming to get coffee with me. No arguments.", d:-10, tag:"miss", r:"Oh, I… have to get up early.", c:"backs toward the register", why:"Insisting removes her choice. With a shy person especially, make the out easy."},
-      {t:"The café next door's open till nine, if you ever want to keep talking octopuses.", d:6, tag:"good", r:"That's… actually tempting.", c:"tucks the book under her arm, considering", why:"An invite with a built-in “no pressure” is easy to say yes to."}
-    ]}
-  ],
-  askNarr:"The lights flicker. Closing time for real.",
-  end:{
-    number:{yes:["Yeah. Yes. I'd like that.","writes it on a store bookmark and hands it over"], no:["Oh, um, I'm kind of seeing someone. But this was really nice.","tucks the book under her arm, kind smile"]},
-    insta:{yes:["I mostly post octopus videos. Fair warning.","shows you her profile, a little shy"], no:["I don't really use it, sorry.","shrugs, avoiding eye contact"]},
-    blunt:{yes:["Oh! Okay. Wow. Yes.","fumbles her phone, laughing at herself"], no:["I… no, sorry.","steps back toward the register"]},
-    exit:{high:["Oh. Okay. Bye.","watches you go, looking a little disappointed"], low:["You too. Thanks.","already reading the first page"]}
-  },
-  groupChatFallback:{
-    good:[
-      {from:"me", text:"something happened at the bookstore and i need to process"},
-      {from:"me", text:"a guy said \"{line}\" and then actually LISTENED to me talk about octopuses"},
-      {from:"me", text:"i gave him {got}. i'm hiding in the poetry section now"},
-      {from:"Dee", text:"JUNE. the octopus facts finally worked"},
-      {from:"Priya", text:"told you the green sweater was lucky"}
-    ],
-    exit:[
-      {from:"me", text:"met a nice guy at the bookstore tonight"},
-      {from:"me", text:"he said bye right before closing and just left. kind of sweet honestly"},
-      {from:"Priya", text:"sweet but bad timing. it happens"},
-      {from:"Dee", text:"more importantly did you get the book"}
-    ],
-    bad:[
-      {from:"me", text:"a guy at the bookstore said \"{line}\" and i'm still recovering"},
-      {from:"me", alt:true, text:"a guy at the bookstore was a lot. like a LOT"},
-      {from:"me", text:"i hid behind the sci-fi shelf until he left"},
-      {from:"Dee", text:"the sci-fi shelf is a safe space. stay there"},
-      {from:"Priya", text:"proud of you for leaving the house though"}
-    ]
-  }
-},
-{
-  id:"wedding", charId:"sam", title:"Plus-One, Minus Plan", place:"Wedding reception, 9:15 p.m.", start:45,
-  char:{name:"Sam", pronouns:"she/her",
-        personality:"Friend of the bride, extrovert, sarcastic and theatrical. Loves banter and big energy, gets bored by small talk. Has to give a toast soon and hasn't written it. Does not like being grabbed or pulled around."},
-  groupChat:{name:"bride's side", friends:FRIENDS, time:"10:02 PM"},
-  introLines:["A wedding reception. 9:15 p.m.","You know the groom from work. You know no one else.","The dance floor is warming up. You are not.","By the dessert table, a woman in a purple suit is staring down the last mini cheesecake.","Like it owes her money.","Your goal: read the room. If it's there, leave with her number."],
-  intro:"The reception is in full swing. By the dessert table, a woman in a purple suit is staring down the last mini cheesecake like it owes her money.",
-  cues:["polite smile, drifting toward the dance floor","scanning the room for her friends","playful, matching your energy","leaning in, cracking up"],
-  beats:[
-    {npc:"Don't. Even. Think about it.", choices:[
-      {t:"Split it?", d:10, tag:"good", r:"…A diplomat. Fine. You cut, I choose.", c:"narrows eyes, grinning", why:"Playing along with her bit is the move with a theatrical person."},
-      {t:"Bride's side or groom's side?", d:5, tag:"ok", r:"Bride. Since second grade. You?", c:"relaxes a little", why:"The classic wedding opener. Safe but works."},
-      {t:"Eat the cheesecake. Maintain eye contact.", act:true, d:-4, tag:"miss", r:"Villain. Absolute villain.", c:"gasps theatrically, but she means it a little", why:"Funny in theory. In practice you just took her thing."},
-      {t:"Silently eat a different dessert next to her.", act:true, d:-3, tag:"miss", r:"", c:"glances over, then back at the dance floor", why:"Standing next to someone isn't a conversation. Extroverts want you to engage."}
-    ]},
-    {npc:"Also, I'm giving a toast in an hour and I've written zero words.", choices:[
-      {t:"Let's brainstorm. What's the most chaotic thing the bride's ever done?", d:10, tag:"good", r:"Oh, you want the canoe story. Everyone wants the canoe story.", c:"pulls out her phone to take notes", why:"You jumped into her problem with her. That's instant teamwork."},
-      {t:"Just wing it. Toasts are easy.", d:-2, tag:"miss", r:"Easy for people who aren't giving one.", c:"unimpressed", why:"Dismissing someone's stress, even breezily, reads as not listening."},
-      {t:"The worst toast I ever saw was a best man who read his entire LinkedIn.", d:7, tag:"good", r:"Okay, so the bar is on the floor. Great. Love that.", c:"cracks up", why:"A funny story that takes the pressure off."},
-      {t:"You'll be fine. Anyway, so I work in—", d:-5, tag:"miss", r:"Mm-hm.", c:"eyes wander to the bar", why:"Brushing past her thing to talk about yours."}
-    ]},
-    {narr:"The DJ drops a song everyone pretends to hate and secretly loves.", npc:"Oh no. Oh NO. This is my song.", choices:[
-      {t:"Hold out your hand. “One song?”", act:true, dIf:{min:55, hi:9, lo:-5}, rHi:"Obviously.", cHi:"takes your hand and drags you to the floor", rLo:"Ha, maybe later.", cLo:"politely doesn't take it", whyHi:"Offering (not grabbing) works when she's clearly into it. You read the room.", whyLo:"A good move at the wrong time. She wasn't warm enough yet for an invite."},
-      {t:"I'll dance if you dance.", d:6, tag:"good", r:"Deal. Don't embarrass me.", c:"already moving", why:"Mutual and low-pressure. She gets to say yes or no on her own terms."},
-      {t:"Grab her hand and pull her onto the floor.", act:true, d:-12, tag:"creep", r:"Whoa, hey. I'm good, thanks.", c:"pulls her hand back", why:"Touching someone without asking is the biggest misstep in the game, at a party or anywhere."},
-      {t:"I'll watch you embarrass yourself from here.", d:5, tag:"ok", r:"Your loss. Witness greatness.", c:"dances backward toward the floor, pointing at you", why:"Fun banter, though you're on the sidelines."}
-    ]},
-    {narr:"Someone yells “SAM! PHOTOS!” from across the room.", npc:"Ugh. Bridal party photos. Duty calls.", choices:[
-      {t:"Go, go. I'll guard the cheesecake crumbs.", d:8, tag:"good", r:"My hero. Don't let anyone near them.", c:"walks off, looking back once", why:"Letting her go easily makes you more fun to come back to."},
-      {t:"Do you have to go?", d:-4, tag:"miss", r:"…Yes? It's literally my job tonight.", c:"slightly awkward laugh", why:"Clingy. She has obligations, so let her."},
-      {t:"Tag along into the bridal party photo.", act:true, d:-10, tag:"miss", r:"Uh, this is just the bridal party…", c:"exchanges a look with the photographer", why:"Inviting yourself into her thing oversteps."},
-      {t:"Lead the toast with the canoe story. Trust me.", d:9, tag:"good", r:"Okay, you're officially my toast consultant.", c:"points at you on the way out", why:"Callback plus encouragement. You were listening."}
-    ]}
-  ],
-  askNarr:"Photos done. Sam's back at the dessert table, fanning herself with a program.",
-  end:{
-    number:{yes:["Finally. I was about to ask you.","steals your phone and saves herself as “Cheesecake”"], no:["You're fun, but I'm not looking tonight. Dance later though?","squeezes your shoulder and spins away"]},
-    insta:{yes:["Tag me in anything blurry from tonight.","follows you before you've finished typing"], no:["Eh, let's keep this a wedding memory.","raises her glass, friendly but done"]},
-    blunt:{yes:["Ha! Direct. I respect it.","types it in with a flourish"], no:["Buy me a cheesecake first. No.","laughs and heads back to the party"]},
-    exit:{high:["Wait, that's it? Okay…","looks genuinely surprised"], low:["Yeah, good night!","already waving at someone across the room"]}
-  },
-  groupChatFallback:{
-    good:[
-      {from:"me", text:"update from the reception: i have a toast consultant now"},
-      {from:"me", text:"he said \"{line}\" and i nearly choked on cheesecake"},
-      {from:"me", text:"gave him {got}. the night is young"},
-      {from:"Priya", text:"SAM. between bridal photos??"},
-      {from:"Dee", text:"the cheesecake brought you together. poetic"}
-    ],
-    exit:[
-      {from:"me", text:"met a fun guy by the desserts"},
-      {from:"me", text:"he just said goodnight and left?? at a WEDDING??"},
-      {from:"Dee", text:"a man with a bedtime. respect honestly"},
-      {from:"Priya", text:"go dance. you have a toast to crush"}
-    ],
-    bad:[
-      {from:"me", text:"some guy at the reception just said \"{line}\""},
-      {from:"me", alt:true, text:"some guy at the reception would not read the room"},
-      {from:"me", text:"ugh. men. back to the dance floor"},
-      {from:"Dee", text:"want me to get the DJ to play something aggressive"},
-      {from:"Priya", text:"focus. canoe story. you've got this"}
-    ]
-  }
-}
+const ASK_CARDS=[
+  {k:"number", icon:"phone", t:"I've really liked talking with you. Could I get your number?"},
+  {k:"insta",  icon:"insta", t:"Want to swap Instagrams?"},
+  {k:"blunt",  icon:"bolt",  t:"So. Your number. Let's have it."},
+  {k:"exit",   icon:"wave",  t:"It was really nice meeting you. Have a good one."}
 ];
+const BACKUP_CARDS=[
+  {k:"insta", icon:"insta", t:"No worries. Instagram instead?"},
+  {k:"bow",   icon:"wave",  t:"No worries at all. It was really nice meeting you."}
+];
+const MOOD_NAMES=["Closed","Neutral","Warm","Happy"];
 
-/* =====================================================================
-   HELPERS
-   ===================================================================== */
+/* ---------- helpers ---------- */
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const REDUCED=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
-const MOOD_NAMES=["Closed","Neutral","Warm","Happy"];
-const moodOf=i=>i>=65?3:i>=50?2:i>=35?1:0;
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-
 const ICONS={
   phone:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>',
   insta:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6" fill="currentColor"/></svg>',
   bolt:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z"/></svg>',
   wave:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V5.5a1.5 1.5 0 013 0V11M11 10.5V4a1.5 1.5 0 013 0v7M14 10.5V5.5a1.5 1.5 0 013 0V14a7 7 0 01-7 7h-.5a6 6 0 01-4.6-2.2L3 15.5a1.5 1.5 0 012.2-2L8 16"/><path d="M19.5 3.5c.8.6 1.3 1.4 1.5 2.5"/></svg>',
   act:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></svg>',
-  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  ask:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 01-11.6 7.1L4 20.5l1.4-5A8 8 0 1121 12z"/></svg>'
 };
 
-/* ---------- persistence (per-viewer only; safe if storage is blocked) ---------- */
-const STORE_KEY="rtr:v1";
+/* ---------- persistence (per browser; safe if storage is blocked) ---------- */
+const STORE_KEY="ca:v1";
 const DATA=(()=>{let d={};try{d=JSON.parse(localStorage.getItem(STORE_KEY))||{};}catch(e){}return Object.assign({best:{},streak:0,lastDaily:null,ai:true},d);})();
 const persist=()=>{try{localStorage.setItem(STORE_KEY,JSON.stringify(DATA));}catch(e){}};
 const EPOCH_DAY=Math.floor(Date.UTC(2026,10,30)/86400000);
 function today(){const n=new Date();return Math.floor((n.getTime()-n.getTimezoneOffset()*60000)/86400000);}
 
-/* ---------- pixel stage sizing: whole-number scale, cropped to the box ---------- */
+/* ---------- pixel stages: whole-number scale, cropped to the box ---------- */
 function fitStage(box,cv,{min=2,max=4,cols=180}={}){
-  const w=box.clientWidth||360;
-  const s=clamp(Math.floor(w/cols),min,max);
+  const w=box.clientWidth||360, s=clamp(Math.floor(w/cols),min,max);
   const k=Math.max(1,Math.round(window.devicePixelRatio||1));
   cv.width=RTR.SW*s*k;cv.height=RTR.SH*s*k;
   cv.style.width=RTR.SW*s+"px";cv.style.height=RTR.SH*s+"px";
   box.style.height=RTR.SH*s+"px";
   cv.style.left=Math.round((w-RTR.SW*s)/2)+"px";
-  return s;
 }
-/* small face crops for chat avatars */
 const AVATAR={};
 function buildAvatars(){
   Object.keys(RTR.CHARACTERS).forEach(id=>{
     const cv=document.createElement("canvas");cv.width=48;cv.height=48;
-    RTR.snapshot(id,2,cv,[78,34,24,24]);
-    AVATAR[id]=cv.toDataURL();
+    RTR.snapshot(id,2,cv,[78,34,24,24]);AVATAR[id]=cv.toDataURL();
   });
 }
-
-function show(id){
-  document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id));
-  window.scrollTo(0,0);
-}
+function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id));window.scrollTo(0,0);}
 function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("on");clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("on"),1800);}
 
 /* =====================================================================
@@ -1059,18 +1426,19 @@ let sample=null, aiOn=false;
   try{ sample=await window.claude?.use?.("sample"); }catch(e){ sample=null; }
   const sw=$("aiSwitch"),note=$("aiNote");
   if(sample){
-    sw.disabled=false; aiOn=DATA.ai!==false; sw.setAttribute("aria-checked",String(aiOn));
+    sw.disabled=false;aiOn=DATA.ai!==false;sw.setAttribute("aria-checked",String(aiOn));
     note.textContent="Claude re-voices her lines and writes the group chat. Scoring stays scripted.";
-  }else{
-    note.textContent="Not available here. Using scripted lines.";
-  }
+  }else note.textContent="Not available here. Using scripted lines.";
   sw.onclick=()=>{aiOn=!aiOn;sw.setAttribute("aria-checked",String(aiOn));DATA.ai=aiOn;persist();};
 })();
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),ms))]);
 function parseJSON(txt){const m=String(txt||"").match(/\{[\s\S]*\}/);return m?JSON.parse(m[0]):null;}
-const bucketName=i=>["not into it","neutral","warming up","clearly into it"][moodOf(i)];
+const bucketName=i=>["not into it","neutral","warming up","clearly into it"][E.bucket(i)];
+/* guardrails: mild language only, nothing about his body or looks, no threats */
+const BLOCK=/\b(fuck\w*|shit\w*|bitch\w*|asshole|dick|bastard|damn|hell|crap|slut|whore|retard\w*|sexy|hot|ugly|fat|cute|handsome|hideous|creepy[- ]looking|abs|six[- ]pack|bald|his (?:body|face|hair|teeth|arms|height)|kill\w*|murder\w*|hurt him|punch\w*|stab\w*|threat\w*)\b/i;
+const guardOK=t=>!BLOCK.test(String(t||""));
 
-async function aiReact(choice,scripted){
+async function aiReact(choiceText,act,scripted){
   const sc=G.sc,ch=sc.char;
   const prompt=
 `You voice ${ch.name} (${ch.pronouns}) in a light comedy mobile game about chatting with a stranger.
@@ -1078,11 +1446,11 @@ Character: ${ch.personality}
 Setting: ${sc.place}. ${sc.intro}
 Conversation so far:
 ${G.transcript.slice(-10).join("\n")}
-The player just ${choice.act?"did this":"said"}: "${choice.t}"
+The player just ${act?"did this":"said"}: "${choiceText}"
 The game's scripted reaction, which you must keep the same meaning and warmth as (just make it sound more natural and specific; don't make it nicer or meaner):
 - line: "${scripted.r||"(no words)"}"
 - body language: "${scripted.c}"
-${ch.name}'s current interest in the player: ${bucketName(G.interest)}.
+${ch.name}'s current interest in the player: ${bucketName(G.s.interest)}.
 Reply with ONLY a JSON object: {"line": "...", "body": "..."}
 "line" is what ${ch.name} says, under 25 words, no quotation marks around it; use "" if they say nothing.
 "body" is their body language, under 12 words, lowercase, present tense, no name, like "glances at the door".
@@ -1090,22 +1458,28 @@ Keep it PG and kind-hearted.`;
   const res=await withTimeout(sample(prompt,{modelTier:"quick",cache:false}),8000);
   const j=parseJSON(res&&res.text);
   if(!j||typeof j.line!=="string"||typeof j.body!=="string"||!j.body.trim())throw new Error("bad");
-  if(!scripted.r&&j.line.trim())j.line="";                // she stays silent if the script is silent
+  if(!scripted.r)j.line="";
   if(!guardOK(j.line+" "+j.body))throw new Error("guard");
   return {r:j.line.trim().replace(/^["“]|["”]$/g,""),c:j.body.trim()};
 }
 
-/* Group chat guardrails: mild language only, nothing about his body or looks, no threats. */
-const BLOCK=/\b(fuck\w*|shit\w*|bitch\w*|asshole|dick|bastard|damn|hell|crap|slut|whore|retard\w*|sexy|hot|ugly|fat|cute|handsome|hideous|creepy[- ]looking|abs|six[- ]pack|bald|his (?:body|face|hair|teeth|arms|height)|kill\w*|murder\w*|hurt him|punch\w*|stab\w*|threat\w*)\b/i;
-const guardOK=t=>!BLOCK.test(String(t||""));
+const ENDING_DESC={
+  number:"he asked for her number at the right moment and she gave it to him",
+  insta:"he asked to swap instagrams and she said yes",
+  instaBackup:"he asked for her number, she said not today, then he asked for her instagram instead and she said yes",
+  cleanExit:"he said a friendly goodbye at a good moment without asking for anything",
+  missed:"it was going well and she was waiting for him to ask, but he just said bye and left",
+  leftEarly:"he left abruptly before the conversation went anywhere",
+  bowedOut:"he asked for her number, she said not today, and he took it gracefully and left",
+  no:"he asked at the wrong moment and she politely said no",
+  secondNo:"he asked for her number, she said no, then he asked for her instagram and she said no again",
+  screenshotted:"he made her uncomfortable more than once"
+};
+const TONE={number:"excited or hopeful (like \"i hope he actually texts\")",insta:"pleased, a little hopeful",cleanExit:"neutral to fond (like \"he was sweet, just bad timing\")",
+  missed:"amused, a bit puzzled that he didn't ask",leftEarly:"puzzled, light",bowedOut:"fond, a little impressed he took the no well",no:"mildly annoyed, venting a little (like \"ugh\")",bad:"venting (like \"ugh. men.\")"};
 
-async function aiGroupChat(o,tone){
+async function aiGroupChat(r,key){
   const sc=G.sc,ch=sc.char,[f1,f2]=sc.groupChat.friends;
-  const toneGuide={
-    good:"she got his "+(o.kind==="insta"?"instagram":"number")+": excited or hopeful (like \"i hope he actually texts\").",
-    exit:"he bowed out politely: neutral to fond (like \"he was sweet, just bad timing\").",
-    bad:"it went badly: she's venting (like \"ugh. men.\")."
-  }[tone];
   const prompt=
 `You write a short group chat for a light comedy mobile game.
 ${ch.name} (${ch.pronouns}) just had an encounter with a guy and is texting her two friends, ${f1} and ${f2}, in their group chat "${sc.groupChat.name}".
@@ -1113,10 +1487,10 @@ Who she is: ${ch.personality}
 Setting: ${sc.place}. ${sc.intro}
 What happened (each player move is tagged with how well it read her: good, ok, miss or creep):
 ${G.tagged.join("\n")}
-How it ended: ${o.desc}. The game gave the player the title "${o.titleName}".
+How it ended: ${ENDING_DESC[r.ending]}. Her temperature by the end: ${r.temperatureName}. Timing: ${G.story.text}
 Write 4 to 6 messages total: 2 or 3 from her (from "me"), and 1 or 2 replies from ${f1} and/or ${f2}. Each message under 140 characters.
 Voice: lowercase texting, casual and funny, specific to what actually happened. Quote or call back to at least one thing the player said or did. The friends react, tease or back her up.
-Tone must match the ending: ${toneGuide}
+Tone must match the ending: ${TONE[key]}.
 Rules: light comedy only. No slurs, no swearing (mild words like "ugh" are fine), nothing about his body or looks, no threats.
 Reply with ONLY JSON: {"messages":[{"from":"me","text":"..."},{"from":"${f1}","text":"..."}]}`;
   const res=await withTimeout(sample(prompt,{modelTier:"quick",cache:false}),12000);
@@ -1136,83 +1510,82 @@ Reply with ONLY JSON: {"messages":[{"from":"me","text":"..."},{"from":"${f1}","t
   if(me<2||fr<1)throw new Error("bad mix");
   return clean;
 }
-
-function fallbackChat(tone,kind){
-  const sc=G.sc,spoken=G.picks.filter(p=>!p.act&&!p.ask);
+function fallbackChat(key){
+  const spoken=G.s.picks.filter(p=>!p.act);
+  const warm=["number","insta","missed","bowedOut","cleanExit"].includes(key);
   let line=null;
-  if(tone==="good"){const g=spoken.filter(p=>p.tag==="good").sort((a,b)=>b.d-a.d)[0];line=g&&g.t;}
-  if(tone==="bad"){const b=spoken.filter(p=>p.tag==="creep")[0]||spoken.filter(p=>p.tag==="miss").sort((a,b)=>a.d-b.d)[0];line=b&&b.t;}
-  if(line)line=line.replace(/[.!]$/,"").toLowerCase();
-  const got=kind==="insta"?"my insta":"my number";
-  return sc.groupChatFallback[tone]
+  if(warm){const g=spoken.filter(p=>p.tag==="good").sort((a,b)=>b.d-a.d)[0];line=g&&g.t;}
+  else{const b=spoken.filter(p=>p.tag==="creep")[0]||spoken.filter(p=>p.tag==="miss").sort((a,b)=>a.d-b.d)[0];line=b&&b.t;}
+  if(line)line=line.replace(/[.!…]$/,"").toLowerCase();
+  return (G.sc.groupChatFallback[key]||[])
     .filter(m=>m.alt?!line:(!m.text.includes("{line}")||line))
-    .map(m=>({from:m.from,text:m.text.replace("{line}",line||"").replace("{got}",got)}));
+    .map(m=>({from:m.from,text:m.text.replace("{line}",line||"")}));
 }
 
 /* =====================================================================
-   GAME STATE
+   GAME FLOW
    ===================================================================== */
 let G=null, RUN=0;
+/* every await checks this, so a late reply can't leak into the next run */
 const alive=run=>G&&G.run===run&&RUN===run;
 
 /* ---------- HOME ---------- */
+function dailyRoom(d){return PLAYABLE[d%PLAYABLE.length];}
 function renderHome(){
   RTR.stop();
-  const d=today(),daily=SCENARIOS[d%SCENARIOS.length];
+  const d=today(),daily=dailyRoom(d);
   const streak=(DATA.lastDaily===d||DATA.lastDaily===d-1)?DATA.streak:0;
   const bests=Object.values(DATA.best);
   const chips=$("homeChips");chips.replaceChildren();
-  const chip=(k,v)=>{const c=el("span","chip");c.append(k+" ");const b=el("b",null,v);c.appendChild(b);return c;};
+  const chip=(k,v)=>{const c=el("span","chip");c.append(k+" ");c.appendChild(el("b",null,v));return c;};
   chips.append(chip("Day",String(d-EPOCH_DAY+1)),chip("Streak",String(streak)),chip("Best",bests.length?String(Math.max(...bests)):"–"));
 
-  const hero=el("div","hero");
-  const stage=el("div","stage"),cv=el("canvas");
+  const hero=el("div","hero"),stage=el("div","stage"),cv=el("canvas");
   cv.setAttribute("role","img");cv.setAttribute("aria-label",`${daily.char.name}, pixel art, ${daily.place}`);
   stage.appendChild(cv);hero.appendChild(stage);
   const meta=el("div","meta");
   const top=el("div");top.appendChild(el("span","tag",DATA.lastDaily===d?"Played today":"Daily"));
-  const h=el("h2",null,daily.title);
-  const sub=el("div","sub",`${daily.place} · ${daily.char.name}`);
-  const go=el("button","btn primary","Enter the room");go.onclick=()=>start(daily.id,true);
-  meta.append(top,h,sub,go);hero.appendChild(meta);
-  $("daily").replaceChildren(hero);
+  const go=el("button","btn primary","Enter the room");go.onclick=()=>start(daily,true);
+  meta.append(top,el("h2",null,daily.title),el("div","sub",`${daily.place} · ${daily.char.name}`),go);
+  hero.appendChild(meta);$("daily").replaceChildren(hero);
 
   const th=$("threads");th.replaceChildren();
-  SCENARIOS.forEach(sc=>{
-    const b=el("button","thread");
-    b.setAttribute("aria-label",`${sc.char.name}, ${sc.title}`+(DATA.best[sc.id]!=null?`, best score ${DATA.best[sc.id]}`:", new"));
-    const av=el("div","av");const img=el("img");img.alt="";img.src=AVATAR[sc.charId]||"";av.appendChild(img);
-    const mid=el("div","min");mid.appendChild(el("b",null,`${sc.char.name} · ${sc.title}`));
-    mid.appendChild(el("span","prev",sc.beats[0].npc||sc.place));
+  ROOMS.forEach(room=>{
+    const sc=room.sc, charId=sc?sc.char.sheet:room.charId, name=sc?sc.char.name:room.name, title=sc?sc.title:room.title;
+    const row=el(sc?"button":"div","thread"+(sc?"":" soon"));
+    const av=el("div","av");const img=el("img");img.alt="";img.src=AVATAR[charId]||"";av.appendChild(img);
+    const mid=el("div","min");mid.appendChild(el("b",null,`${name} · ${title}`));
+    mid.appendChild(el("span","prev",sc?(sc.beats[0].npc||sc.place):"Being rewritten for the new rules"));
     const right=el("div");
-    if(DATA.best[sc.id]!=null){right.className="score";right.textContent=DATA.best[sc.id];right.appendChild(el("small",null,"best"));}
+    if(!sc)right.appendChild(el("span","soontag","Coming soon"));
+    else if(DATA.best[sc.id]!=null){right.className="score";right.textContent=DATA.best[sc.id];right.appendChild(el("small",null,"best"));}
     else right.appendChild(el("span","newtag","New"));
-    b.append(av,mid,right);b.onclick=()=>start(sc.id,sc===daily);
-    th.appendChild(b);
+    row.append(av,mid,right);
+    if(sc){row.setAttribute("aria-label",`${name}, ${title}`+(DATA.best[sc.id]!=null?`, best score ${DATA.best[sc.id]}`:", new"));row.onclick=()=>start(sc,sc===daily);}
+    else row.setAttribute("aria-label",`${name}, ${title}, coming soon`);
+    th.appendChild(row);
   });
   show("home");
-  requestAnimationFrame(()=>{fitStage(stage,cv,{min:2});RTR.snapshot(daily.charId,2,cv);});
+  requestAnimationFrame(()=>{fitStage(stage,cv,{min:2});RTR.snapshot(daily.char.sheet,2,cv);});
 }
 
 /* ---------- INTRO ---------- */
 let introTimer=null;
-function start(id,isDaily){
-  clearTimeout(introTimer);
-  const sc=SCENARIOS.find(s=>s.id===id);
+function start(sc,isDaily){
+  RUN++;clearTimeout(introTimer);
   const box=$("ilines");box.replaceChildren();
   const lines=sc.introLines.map((t,k)=>{const d=el("div","iline"+(k===0?" first":"")+(t.startsWith("Your goal")?" goal":""),t);box.appendChild(d);return d;});
   let shown=0;
   const begin=$("ibegin");begin.disabled=true;$("ihint").hidden=false;
-  const finishIntro=()=>{$("ihint").hidden=true;begin.disabled=false;begin.focus();};
+  const done=()=>{$("ihint").hidden=true;begin.disabled=false;begin.focus();};
   const reveal=()=>{
-    clearTimeout(introTimer);
-    if(shown>=lines.length)return;
+    clearTimeout(introTimer);if(shown>=lines.length)return;
     lines[shown].classList.add("on");shown++;
-    if(shown===lines.length)return finishIntro();
+    if(shown===lines.length)return done();
     introTimer=setTimeout(reveal,1100+lines[shown-1].textContent.length*38);
   };
   $("intro").onclick=e=>{if(e.target.closest("button"))return;reveal();};
-  $("iskip").onclick=e=>{e.stopPropagation();clearTimeout(introTimer);lines.forEach(l=>l.classList.add("on"));shown=lines.length;finishIntro();};
+  $("iskip").onclick=e=>{e.stopPropagation();clearTimeout(introTimer);lines.forEach(l=>l.classList.add("on"));shown=lines.length;done();};
   begin.onclick=e=>{e.stopPropagation();clearTimeout(introTimer);beginPlay(sc,isDaily);};
   show("intro");
   introTimer=setTimeout(reveal,500);
@@ -1221,274 +1594,268 @@ function start(id,isDaily){
 /* ---------- PLAY ---------- */
 function beginPlay(sc,isDaily){
   const run=++RUN;
-  G={run,sc,isDaily,beat:0,interest:sc.start,picks:[],transcript:["Narrator: "+sc.intro],tagged:["Narrator: "+sc.intro],startMood:moodOf(sc.start),lastAnswer:null};
-  $("pName").textContent=sc.char.name;
+  G={run,sc,isDaily,s:E.newRun(sc),transcript:["Narrator: "+sc.intro],tagged:["Narrator: "+sc.intro],
+     startMood:E.bucket(sc.start),shown:{},final:null,steps:[]};
+  $("pName").textContent=sc.char.name;$("pPlace").textContent=sc.place;
   $("pCanvas").setAttribute("aria-label",`${sc.char.name}, pixel art, ${sc.place}`);
   $("log").replaceChildren();$("tray").replaceChildren();
-  setCue();setProgress();
+  setCue("pCue");
   show("play");
-  requestAnimationFrame(()=>{fitStage($("pStage"),$("pCanvas"),{min:2});RTR.live($("pCanvas"),sc.charId,G.startMood);});
+  requestAnimationFrame(()=>{fitStage($("pStage"),$("pCanvas"),{min:2});RTR.live($("pCanvas"),sc.char.sheet,G.startMood);});
   nextBeat(run);
 }
-function setCue(text,id="pCue"){$(id).textContent=text||G.sc.cues[moodOf(G.interest)];}
-function dashes(box,active){
-  const n=G.sc.beats.length+1;
-  box.replaceChildren(...Array.from({length:n},(_,i)=>{const d=el("i");if(i<active)d.className="done";else if(i===active)d.className="now";return d;}));
-}
-function setProgress(){
-  const n=G.sc.beats.length;
-  $("pBeat").textContent=`beat ${Math.min(G.beat+1,n)} of ${n}`;
-  dashes($("pDashes"),G.beat);
-}
-function scrollLog(box=$("log")){box.scrollTop=box.scrollHeight;}
-function addNarr(t,box=$("log")){box.appendChild(el("div","narr",t));G.transcript.push("Narrator: "+t);G.tagged.push("Narrator: "+t);scrollLog(box);}
-function themRow(){const m=el("div","msg them");const img=el("img");img.alt="";img.src=AVATAR[G.sc.charId]||"";m.appendChild(img);return m;}
+function setCue(id,text){$(id).textContent=text||G.sc.cues[E.bucket(G.s.interest)];}
+function scrollLog(box){box.scrollTop=box.scrollHeight;if(box.id==="mlog")box.lastChild&&box.lastChild.scrollIntoView({block:"nearest",behavior:REDUCED?"auto":"smooth"});}
+const note=t=>{G.transcript.push(t);G.tagged.push(t);};
+function addNarr(t,box=$("log")){box.appendChild(el("div","narr",t));note("Narrator: "+t);scrollLog(box);}
+function themRow(){const m=el("div","msg them");const img=el("img");img.alt="";img.src=AVATAR[G.sc.char.sheet]||"";m.appendChild(img);return m;}
 function addThem(t,box=$("log")){
   if(!t)return;
-  const m=themRow();const b=el("div","bub",t);b.setAttribute("aria-label",`${G.sc.char.name}: ${t}`);m.appendChild(b);box.appendChild(m);
-  G.transcript.push(G.sc.char.name+": "+t);G.tagged.push(G.sc.char.name+": "+t);scrollLog(box);
+  const m=themRow(),b=el("div","bub",t);b.setAttribute("aria-label",`${G.sc.char.name}: ${t}`);m.appendChild(b);box.appendChild(m);
+  note(G.sc.char.name+": "+t);scrollLog(box);
 }
-function addBody(t,box=$("log")){if(!t)return;box.appendChild(el("div","bodyl",t));G.transcript.push(`(${G.sc.char.name} ${t})`);G.tagged.push(`(${G.sc.char.name} ${t})`);scrollLog(box);}
-function addYou(c,tag,box=$("log")){
-  const m=el("div","msg you"+(c.act?" act":""));m.appendChild(el("div","bub",c.t));box.appendChild(m);
-  G.transcript.push("Player"+(c.act?" (action)":"")+": "+c.t);
-  G.tagged.push("Player"+(c.act?" (action)":"")+": "+c.t+(tag?` [${tag}]`:""));
+function addBody(t,box=$("log")){if(!t)return;box.appendChild(el("div","bodyl",t));note(`(${G.sc.char.name} ${t})`);scrollLog(box);}
+function addYou(text,act,tag,box=$("log")){
+  const m=el("div","msg you"+(act?" act":""));m.appendChild(el("div","bub",text));box.appendChild(m);
+  G.transcript.push("Player"+(act?" (action)":"")+": "+text);
+  G.tagged.push("Player"+(act?" (action)":"")+": "+text+(tag?` [${tag}]`:""));
   scrollLog(box);
 }
-function typing(box=$("log")){const m=themRow();const b=el("div","bub");b.innerHTML='<span class="typing" aria-label="typing"><i></i><i></i><i></i></span>';m.appendChild(b);box.appendChild(m);scrollLog(box);return m;}
+function typing(box){const m=themRow(),b=el("div","bub");b.innerHTML='<span class="typing" aria-label="typing"><i></i><i></i><i></i></span>';m.appendChild(b);box.appendChild(m);scrollLog(box);return m;}
+/* her reply: AI re-voice (same meaning) or the scripted line, after a typing beat */
+async function herReply(text,act,scripted,box=$("log")){
+  const t=typing(box);let out=scripted;
+  if(aiOn&&sample){try{out=await aiReact(text,act,scripted);}catch(e){out=scripted;}}
+  else await wait(scripted.r?650:350);
+  t.remove();return out;
+}
 
 async function nextBeat(run){
-  const b=G.sc.beats[G.beat];
-  if(!b)return goMoment(run);
-  setProgress();
+  const sc=G.sc;
+  if(E.mustDecide(sc,G.s))return openMoment(run,true);
+  const i=G.s.beatsPlayed,b=sc.beats[i];
+  G.s=E.present(sc,G.s,i);
   if(b.narr){await wait(300);if(!alive(run))return;addNarr(b.narr);}
   if(b.npc){await wait(450);if(!alive(run))return;addThem(b.npc);}
-  renderChoices(shuffle(b.choices),run);
+  renderTray(shuffle(b.choices),run);
 }
-function renderChoices(list,run){
+function renderTray(list,run){
   const tray=$("tray");tray.replaceChildren(el("div","label","Reply with…"));
+  const lock=()=>tray.querySelectorAll("button").forEach(x=>x.disabled=true);
   list.forEach(c=>{
     const b=el("button","opt"+(c.act?" act":""));
-    if(c.act)b.insertAdjacentHTML("beforeend",ICONS.act);
+    if(c.act){b.insertAdjacentHTML("beforeend",ICONS.act);b.setAttribute("aria-label","Action: "+c.t);}
     b.appendChild(el("span",null,c.t));
-    if(c.act)b.setAttribute("aria-label","Action: "+c.t);
-    b.onclick=()=>{tray.querySelectorAll("button").forEach(x=>x.disabled=true);b.classList.add("picked");pick(c,run);};
+    b.onclick=()=>{lock();b.classList.add("picked");pick(c,run);};
     tray.appendChild(b);
   });
-}
-function resolve(c){
-  if(c.dIf){const ok=G.interest>=c.dIf.min;
-    return {d:ok?c.dIf.hi:c.dIf.lo,tag:ok?"good":"miss",r:ok?c.rHi:c.rLo,c:ok?c.cHi:c.cLo,why:ok?c.whyHi:c.whyLo};}
-  return {d:c.d,tag:c.tag,r:c.r,c:c.c,why:c.why};
-}
-/* her reply: AI re-voice (same meaning) or the scripted line, after a typing beat */
-async function herReply(choice,scripted,box){
-  const t=typing(box);
-  let out=scripted;
-  if(aiOn&&sample){try{out=await aiReact(choice,scripted);}catch(e){out=scripted;}}
-  else await wait(scripted.r?650:350);
-  t.remove();
-  return out;
+  if(E.canDecide(G.sc,G.s)){
+    const row=el("div","decide");
+    const ask=el("button","askb");ask.innerHTML=ICONS.ask;ask.appendChild(el("span",null,"Ask now"));
+    const out=el("button");out.innerHTML=ICONS.wave;out.appendChild(el("span",null,"Head out"));
+    ask.onclick=()=>{lock();openMoment(run,false);};
+    out.onclick=()=>{lock();headOutNow(run);};
+    row.append(ask,out);tray.appendChild(row);
+  }
 }
 async function pick(c,run){
-  const res=resolve(c);
-  addYou(c,res.tag);
-  const before=moodOf(G.interest);
-  G.interest=clamp(G.interest+res.d,0,100);
-  const after=moodOf(G.interest);
-  const rec={t:c.t,act:!!c.act,...res,before,after};
-  G.picks.push(rec);
+  const sc=G.sc,res=E.resolve(sc,G.s,c);
+  addYou(c.t,c.act,res.tag);
+  G.s=E.choose(sc,G.s,c);
+  const pk=G.s.picks[G.s.picks.length-1];
   await wait(250);if(!alive(run))return;
-  const out=await herReply(c,res);if(!alive(run))return;
-  rec.r=out.r;rec.c=out.c;
+  const out=await herReply(c.t,c.act,{r:pk.r,c:pk.c});if(!alive(run))return;
+  G.shown[pk.beat]=out;
   addThem(out.r);
   /* reaction layer: visual only, never touches the score */
-  const rx=RTR.reactionForChoice({react:c.react,tag:res.tag});
-  RTR.react(rx,{thenMood:after});
-  setCue(out.c);addBody(out.c);
-  G.beat++;
-  await wait(rx?1500:900);if(!alive(run))return;
+  const rx=RTR.reactionForChoice({react:pk.react,tag:pk.tag});
+  RTR.react(rx,{thenMood:pk.moodAfter});
+  setCue("pCue",out.c);addBody(out.c);
+  /* the window is hidden, but she shows it */
+  if(pk.windowEvent&&sc.windowCues){
+    await wait(rx?900:500);if(!alive(run))return;
+    const cue=sc.windowCues[pk.windowEvent];addBody(cue);setCue("pCue",cue);
+  }
+  await wait(rx?1300:800);if(!alive(run))return;
   nextBeat(run);
+}
+async function headOutNow(run){
+  const t=ASK_CARDS.find(a=>a.k==="exit").t;
+  addYou(t,false,"exit");
+  G.s=E.headOut(G.sc,G.s);
+  await settle(run,$("log"),{kind:"exit",icon:"wave",t});
+  if(!alive(run))return;
+  const b=el("button","btn primary","See how you did");b.onclick=()=>renderResult(run);
+  $("tray").replaceChildren(b);b.focus({preventScroll:true});
+}
+/* she answers the decision; face settles; remember it for the timeline */
+async function settle(run,box,step){
+  const sc=G.sc,s=G.s,[line,body]=E.endLine(sc,s),m=E.bucket(s.interest);
+  const cueId=box.id==="mlog"?"mCue":"pCue";
+  const thinking=step.kind!=="exit"&&step.kind!=="bow";
+  if(thinking){RTR.react("thinking",{hold:Infinity});setCue(cueId,"considering it…");}
+  const [out]=await Promise.all([herReply(step.t,false,{r:line,c:body},box),wait(thinking?2200:400)]);
+  if(!alive(run))return;
+  const r=s.result,yes=r&&(r.ending==="number"||r.ending==="insta"||r.ending==="instaBackup");
+  if(s.phase==="backup"){ /* her face is the clue: regretful smile vs a step back */
+    RTR.endReaction(s.firstNo==="warm"?m:Math.max(0,m-1));
+  }else if(yes){RTR.endReaction(Math.max(m,2));RTR.react("amused",{thenMood:Math.max(m,2)});}
+  else if(r&&r.ending==="no"&&s.askedKind==="blunt"){RTR.endReaction(m);RTR.react("cringe",{thenMood:m});}
+  else RTR.endReaction(m);
+  addThem(out.r,box);addBody(out.c,box);setCue(cueId,out.c);
+  G.steps.push({...step,r:out.r,c:out.c});
+  G.final={r:out.r,c:out.c};
 }
 
 /* ---------- THE MOMENT ---------- */
-async function goMoment(run){
-  await wait(400);if(!alive(run))return;
+function openMoment(run,forced){
   const sc=G.sc;
-  $("mSub").textContent=sc.char.name+" · last chance";
+  $("mSub").textContent=sc.char.name+(forced?" · last chance":"");
   $("mCanvas").setAttribute("aria-label",`${sc.char.name}, close up`);
-  dashes($("mDashes"),sc.beats.length);
-  $("mNarr").textContent=sc.askNarr;G.transcript.push("Narrator: "+sc.askNarr);G.tagged.push("Narrator: "+sc.askNarr);
-  setCue(null,"mCue");
+  const narr=forced?sc.askNarr:"She's still here. Your call.";
+  $("mNarr").textContent=narr;note("Narrator: "+narr);
+  const last=G.shown[G.s.beatsPlayed];
+  setCue("mCue",last?last.c:null);
   $("mlog").replaceChildren();$("mfoot").replaceChildren();
+  cards(ASK_CARDS,a=>decide(a,run));
+  show("moment");
+  requestAnimationFrame(()=>{fitStage($("mStage"),$("mCanvas"),{min:3,max:4,cols:120});RTR.live($("mCanvas"));});
+}
+function cards(list,onPick){
   const asks=$("asks");asks.replaceChildren();
-  shuffle(ASK).forEach(a=>{
-    const b=el("button","ask");
-    const ic=el("span","ic");ic.innerHTML=ICONS[a.icon];b.appendChild(ic);
-    b.appendChild(el("span",null,a.t));
-    b.onclick=()=>{asks.querySelectorAll("button").forEach(x=>x.disabled=true);b.classList.add("picked");finish(a,run);};
+  shuffle(list).forEach(a=>{
+    const b=el("button","ask"),ic=el("span","ic");ic.innerHTML=ICONS[a.icon];b.append(ic,el("span",null,a.t));
+    b.onclick=()=>{asks.querySelectorAll("button").forEach(x=>x.disabled=true);b.classList.add("picked");onPick(a);};
     asks.appendChild(b);
   });
-  show("moment");
-  const bar=$("mTime");bar.style.transitionDuration="0s";bar.style.transform="scaleX(1)";
-  requestAnimationFrame(()=>{
-    fitStage($("mStage"),$("mCanvas"),{min:3,max:4,cols:120});
-    RTR.live($("mCanvas"));
-    if(!REDUCED)requestAnimationFrame(()=>{bar.style.transitionDuration="30s";bar.style.transform="scaleX(.12)";});
-  });
 }
-function outcomeFor(a,i){
-  if(a.k==="exit"){
-    const hi=i>=THRESH.number;
-    return hi?{k:"exit-high",kind:"exit",title:"Graceful exit",sub:"Classy, but you probably had a shot.",bonus:12,bonusLabel:"graceful exit",desc:"he politely said goodbye without asking for anything, even though she was into him"}
-             :{k:"exit-low",kind:"exit",title:"Read the room",sub:"She wasn't feeling it, and you noticed. That's a win.",bonus:22,bonusLabel:"read the room",desc:"he politely said goodbye without asking for anything; she wasn't that into it"};
+async function decide(a,run){
+  const sc=G.sc,box=$("mlog");
+  addYou(a.t,false,a.k==="exit"?"exit":"ask",box);
+  G.s=a.k==="exit"?E.headOut(sc,G.s):E.ask(sc,G.s,a.k);
+  await settle(run,box,{kind:a.k,icon:a.icon,t:a.t});if(!alive(run))return;
+  if(G.s.phase==="backup"){
+    await wait(600);if(!alive(run))return;
+    cards(BACKUP_CARDS,b=>backupPick(b,run));
+    $("asks").scrollIntoView({block:"nearest",behavior:REDUCED?"auto":"smooth"});
+    return;
   }
-  const yes=i>=THRESH[a.k];
-  const got={number:"Got the number",insta:"Got the handle",blunt:"Got the number (somehow)"}[a.k];
-  return yes?{k:"yes",kind:a.k,title:got,sub:a.k==="blunt"?"Bold move. It only works when she's already sold.":"Nicely done.",bonus:{number:30,insta:22,blunt:15}[a.k],
-              bonusLabel:{number:"got the number",insta:"got the handle",blunt:"blunt ask landed"}[a.k],desc:a.k==="insta"?"he asked to swap instagrams and she said yes":"he asked for her number and she gave it to him"}
-            :{k:"no",kind:a.k,title:"Polite no",sub:a.k==="blunt"?"Too blunt for where things were.":"Not today. It happens.",bonus:a.k==="blunt"?-10:0,
-              bonusLabel:a.k==="blunt"?"blunt ask":"",desc:a.k==="insta"?"he asked to swap instagrams and she politely said no":a.k==="blunt"?"he bluntly demanded her number and she said no":"he asked for her number and she politely said no"};
+  doneButton(run);
 }
-async function finish(a,run){
-  const sc=G.sc,i=G.interest,e=sc.end[a.k];
-  const o=outcomeFor(a,i);
-  const line=a.k==="exit"?(o.k==="exit-high"?e.high:e.low):(o.k==="yes"?e.yes:e.no);
-  const tag=o.k==="no"?"miss":"good";
+async function backupPick(b,run){
   const box=$("mlog");
-  addYou(a,"ask",box);
-  $("mTime").style.transitionDuration="0s";
-  RTR.react("thinking",{hold:Infinity});
-  setCue(null,"mCue");$("mCue").textContent="considering it…";
-  const scripted={r:line[0],c:line[1]};
-  const [out]=await Promise.all([herReply(a,scripted,box),wait(2200)]);
-  if(!alive(run))return;
-  /* settle: a yes warms her face; a blunt no gets a wince. Visual only. */
-  const m=moodOf(i);
-  if(o.k==="yes"){RTR.endReaction(Math.max(m,2));RTR.react("amused",{thenMood:Math.max(m,2)});}
-  else if(o.k==="no"&&a.k==="blunt"){RTR.endReaction(m);RTR.react("cringe",{thenMood:m});}
-  else RTR.endReaction(m);
-  addThem(out.r,box);addBody(out.c,box);$("mCue").textContent=out.c;
-  G.lastAnswer={r:out.r||"",c:out.c};
-  G.picks.push({t:a.t,ask:true,kind:a.k,icon:a.icon,tag,d:0,r:out.r,c:out.c,
-    why:o.k==="exit-low"?"Bowing out when she's not feeling it keeps you from ever coming off pushy."
-       :o.k==="exit-high"?"She was into it. A light ask would've landed."
-       :o.k==="yes"?(a.k==="insta"?"A lighter ask, easier to say yes to.":a.k==="blunt"?"Blunt works only with a lot of goodwill banked.":"Clear, warm, and you'd earned it.")
-       :(a.k==="blunt"?"Demanding a number feels like a toll, not an invitation.":"The ask was fine; the interest just wasn't there yet.")});
-  G.outcome=o;
-  await wait(700);if(!alive(run))return;
+  addYou(b.t,false,b.k==="bow"?"exit":"ask",box);
+  G.s=E.backup(G.sc,G.s,b.k);
+  await settle(run,box,{kind:b.k,icon:b.icon,t:b.t,backup:true});if(!alive(run))return;
+  doneButton(run);
+}
+async function doneButton(run){
+  await wait(600);if(!alive(run))return;
+  $("asks").replaceChildren();
   const b=el("button","btn primary","See how you did");b.onclick=()=>renderResult(run);
   $("mfoot").replaceChildren(b);b.focus({preventScroll:true});
   b.scrollIntoView({block:"nearest",behavior:REDUCED?"auto":"smooth"});
 }
 
 /* ---------- RESULTS ---------- */
-const TIERS=["Got the number","Clean exit","Misread it","Screenshotted"];
-function tagFor(p,prevDropped){
-  if(p.ask){
-    const k=G.outcome.k;
-    return {cls:"askt",text:k==="yes"?"Right moment":k==="no"?"Wrong moment":k==="exit-low"?"Read it right":"Had a shot"};
-  }
-  if(p.after>p.before)return {cls:"up",text:prevDropped?"Back on track":`${MOOD_NAMES[p.before]} → ${MOOD_NAMES[p.after]}`};
-  if(p.after<p.before)return {cls:"down",text:"Cooled off"};
-  if(p.d>0)return {cls:"up",text:"Warmer"};
-  if(p.d<0)return {cls:"down",text:"Cooler"};
-  return {cls:"",text:"No change"};
+function outcomeSub(s){
+  return {
+    number:s.askedKind==="blunt"?"Bold, and she was already sold.":"You asked inside the window.",
+    cleanExit:"You read it and left on a high note. That's a full win.",
+    insta:"A lighter ask, right on time.",
+    instaBackup:"Not the number, but you kept the door open.",
+    missed:"She was waiting for you to ask.",
+    bowedOut:"She said not today, and you took it well.",
+    leftEarly:s.creepCount?"After that line, leaving was the least you could do.":"You left before anything had a chance to happen.",
+    no:"Not the right moment.",
+    secondNo:"Asking twice rarely helps.",
+    screenshotted:"You'll be in her group chat for a while."
+  }[s.result.ending];
 }
+/* outer quotes switch to single when her line already has double quotes in it */
+const quoteLine=t=>/[“”"]/.test(t)?`‘${t}’`:`“${t}”`;
+const TIMING_TAG={inWindow:"Right moment",late:"Too late",early:"Too early",neverWarm:"Never warm enough",creep:"No moment left"};
 function renderResult(run){
   if(!alive(run))return;
   RTR.stop();
-  const sc=G.sc,o=G.outcome,p=G.picks;
-  const good=p.filter(x=>x.tag==="good"&&!x.ask).length,creep=p.filter(x=>x.tag==="creep").length,miss=p.filter(x=>x.tag==="miss"&&!x.ask).length;
-  const base=Math.round(G.interest*0.6);
-  const raw=base+good*6-miss*4-creep*12+o.bonus;
-  const score=clamp(raw,0,100);
-  let title=score>=85?"Main Character Energy":score>=70?"Genuinely Charming":score>=55?"Pleasant Stranger":score>=40?"Awkward but Harmless":"Screenshotted";
-  if(creep>=2)title="Screenshotted";
-  const tier=title==="Screenshotted"?"Screenshotted":o.k==="yes"?"Got the number":o.k.startsWith("exit")?"Clean exit":"Misread it";
-  const tone=tier==="Screenshotted"||o.k==="no"?"bad":o.k==="yes"?"good":"exit";
-  o.titleName=title;
+  const sc=G.sc,s=G.s,r=s.result,story=E.timingStory(sc,s);G.story=story;
+  const key=E.chatKey(r);
 
   /* save */
-  const prevBest=DATA.best[sc.id];
-  const newBest=prevBest!=null&&score>prevBest;
-  if(prevBest==null||score>prevBest)DATA.best[sc.id]=score;
+  const prev=DATA.best[sc.id],newBest=prev!=null&&r.score>prev;
+  if(prev==null||r.score>prev)DATA.best[sc.id]=r.score;
   if(G.isDaily){const d=today();if(DATA.lastDaily!==d){DATA.streak=DATA.lastDaily===d-1?DATA.streak+1:1;DATA.lastDaily=d;}}
   persist();
 
-  const r=$("result");r.replaceChildren();
-  const top=el("div","rtop");
-  const back=el("button","iconbtn");back.setAttribute("aria-label","Back to home");back.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';back.onclick=goHome;
-  top.append(back,el("div","t",`${sc.char.name} · ${sc.title}`));r.appendChild(top);
+  const root=$("result");root.replaceChildren();
+  const top=el("div","rtop"),back=el("button","iconbtn");
+  back.setAttribute("aria-label","Back to home");back.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';back.onclick=goHome;
+  top.append(back,el("div","t",`${sc.char.name} · ${sc.title}`));root.appendChild(top);
 
-  /* 1. hero card */
-  const hero=el("div","heroc "+(tier==="Got the number"||tier==="Clean exit"?"good":"bad"));
-  const said=el("div","said");const im=el("img");im.alt="";im.src=AVATAR[sc.charId]||"";
-  const sb=el("div","bub",G.lastAnswer.r||"…");sb.appendChild(el("span","bl",G.lastAnswer.c));
-  said.append(im,sb);hero.appendChild(said);
-  const row=el("div","row");
-  const left=el("div");left.appendChild(el("h2",null,o.title));left.appendChild(el("div","osub",o.sub));
-  const sc2=el("div","score");sc2.appendChild(el("b",null,String(score)));sc2.appendChild(el("small",null,"out of 100"+(newBest?" · new best":"")));
-  row.append(left,sc2);hero.appendChild(row);
-  hero.appendChild(el("span","titlechip",title));
-  const tiers=el("div","tiers");tiers.setAttribute("aria-label","Outcome tier: "+tier);
-  TIERS.forEach(t=>tiers.appendChild(el("span",t===tier?"on":"",t)));hero.appendChild(tiers);
-  r.appendChild(hero);
+  /* 1. hero card: color follows the temperature; temperature + outcome as chips */
+  const hero=el("div","heroc t"+r.temperature);
+  const said=el("div","said"),im=el("img");im.alt="";im.src=AVATAR[sc.char.sheet]||"";
+  const sb=el("div","bub",G.final.r||"…");sb.appendChild(el("span","bl",G.final.c));said.append(im,sb);hero.appendChild(said);
+  const row=el("div","row"),left=el("div");
+  left.append(el("h2",null,r.name),el("div","osub",outcomeSub(s)));
+  const scb=el("div","score");scb.append(el("b",null,String(r.score)),el("small",null,"out of 100"+(newBest?" · new best":"")));
+  row.append(left,scb);hero.appendChild(row);
+  const hc=el("div","hchips");hc.append(el("span",null,r.temperatureName),el("span",null,r.name));hero.appendChild(hc);
+  root.appendChild(hero);
 
   /* 2. group chat */
-  const gp=el("div","panel");
-  const gh=el("h3",null,`What ${sc.char.name} told the group chat`);gp.appendChild(gh);
-  const gc=el("div","gc");
-  const head=el("div","gchead");
-  const stack=el("div","stackav");
+  const gp=el("div","panel"),gh=el("h3",null,`What ${sc.char.name} told the group chat`);gp.appendChild(gh);
+  const gc=el("div","gc"),head=el("div","gchead"),stack=el("div","stackav");
   sc.groupChat.friends.forEach(f=>{const i=el("i",null,f[0]);i.style.background=FRIEND_COLORS[f]||"#9A9AAB";stack.appendChild(i);});
-  const sim=el("img");sim.alt="";sim.src=AVATAR[sc.charId]||"";sim.style.background="#23232D";stack.appendChild(sim);
-  const ht=el("div","t");ht.appendChild(el("b",null,sc.groupChat.name));ht.appendChild(el("small",null,[sc.char.name,...sc.groupChat.friends].join(", ")));
+  const sim=el("img");sim.alt="";sim.src=AVATAR[sc.char.sheet]||"";sim.style.background="#23232D";stack.appendChild(sim);
+  const ht=el("div","t");ht.append(el("b",null,sc.groupChat.name),el("small",null,[sc.char.name,...sc.groupChat.friends].join(", ")));
   head.append(stack,ht,el("time",null,sc.groupChat.time));
   const body=el("div","gcbody");body.setAttribute("aria-live","polite");
-  gc.append(head,body);gp.appendChild(gc);r.appendChild(gp);
+  gc.append(head,body);gp.appendChild(gc);root.appendChild(gp);
 
   /* 3. how you read her */
   const tp=el("div","panel");tp.appendChild(el("h3",null,"How you read her"));
   const ul=el("ul","timeline");
-  const li0=el("li");const i0=el("span","tic start","•");
-  const d0=el("div","tl");d0.appendChild(el("span","act",`She starts out ${MOOD_NAMES[G.startMood].toLowerCase()}`));d0.appendChild(el("span","her",sc.cues[G.startMood]));
-  li0.append(i0,d0);ul.appendChild(li0);
-  let prevDropped=false;
-  p.forEach(x=>{
-    const li=el("li");
-    const ic=el("span","tic "+(x.ask?"tic-ask":x.tag));
-    if(x.ask)ic.innerHTML=ICONS[x.icon];else if(x.tag==="good")ic.innerHTML=ICONS.check;else ic.textContent=x.tag==="miss"?"!":x.tag==="creep"?"×":"•";
-    ic.setAttribute("aria-label",x.ask?"the ask":x.tag);
-    const d=el("div","tl");
-    d.appendChild(x.act?el("span","act",x.t):el("q",null,x.t));
-    if(x.c)d.appendChild(el("span","her",(x.r?`“${x.r}” `:"")+`(${x.c})`));
-    const tg=tagFor(x,prevDropped);d.appendChild(el("span","mt "+tg.cls,tg.text));
-    d.appendChild(el("span","why",x.why));
-    prevDropped=!x.ask&&x.after<x.before;
-    li.append(ic,d);ul.appendChild(li);
+  const item=(icCls,icHTML,icText,parts)=>{const li=el("li"),ic=el("span","tic "+icCls);if(icHTML)ic.innerHTML=icHTML;else if(icText)ic.textContent=icText;
+    const d=el("div","tl");parts.forEach(p=>p&&d.appendChild(p));li.append(ic,d);ul.appendChild(li);return li;};
+  const mark=t=>{const li=el("li","mark");li.append(el("span","tic win"),el("div","tl",t));ul.appendChild(li);};
+  item("start",null,"•",[el("span","act",`She starts out ${MOOD_NAMES[G.startMood].toLowerCase()}`),el("span","her",sc.cues[G.startMood])]);
+  s.picks.forEach(p=>{
+    const sh=G.shown[p.beat]||p;
+    const her=sh.c?el("span","her",(sh.r?quoteLine(sh.r)+" ":"")+`(${sh.c})`):null;
+    const tag=E.pickTag(p);
+    item(p.tag,p.tag==="good"?ICONS.check:null,p.tag==="miss"?"!":p.tag==="creep"?"×":"•",
+      [p.act?el("span","act",p.t):el("q",null,p.t),her,el("span","mt "+tag,tag),el("span","why",p.why)]);
+    if(p.windowEvent==="opened")mark("Your window opened");
+    if(p.windowEvent==="closed")mark("Your window closed");
   });
-  tp.appendChild(ul);r.appendChild(tp);
+  G.steps.forEach((st,i)=>{
+    const last=i===G.steps.length-1;
+    item("tic-ask",ICONS[st.icon||"ask"],null,[el("q",null,st.t),
+      st.c?el("span","her",(st.r?quoteLine(st.r)+" ":"")+`(${st.c})`):null,
+      i===0?el("span","mt askt",TIMING_TAG[story.kind]||r.name):last?el("span","mt askt",r.name):null,
+      i===0?el("span","why",story.text):null]);
+  });
+  tp.appendChild(ul);root.appendChild(tp);
 
-  /* 4. score line (no raw interest numbers) */
-  const parts=[`her interest <b>${base}</b>`];
-  if(good)parts.push(`good reads <b>+${good*6}</b>`);
-  if(miss)parts.push(`miss${miss>1?"es":""} <b>−${miss*4}</b>`);
-  if(creep)parts.push(`creep <b>−${creep*12}</b>`);
-  if(o.bonus)parts.push(`${o.bonusLabel} <b>${o.bonus>0?"+":"−"}${Math.abs(o.bonus)}</b>`);
-  const sl=el("p","scoreline");sl.innerHTML=`How ${score} adds up: `+parts.join(" · ")+(raw!==score?` (capped at ${score})`:"");
-  r.appendChild(sl);
+  /* 4. score line: the ending, then what moved it. No raw interest. */
+  const [floor,topB]=r.band,mid=floor+Math.round((topB-floor)/2);
+  const parts=[`${r.name} starts at <b>${mid}</b>`];
+  if(s.good)parts.push(`${s.good} good read${s.good>1?"s":""} <b>+${5*s.good}</b>`);
+  if(s.miss)parts.push(`${s.miss} miss${s.miss>1?"es":""} <b>−${5*s.miss}</b>`);
+  if(s.creepCount)parts.push(`${s.creepCount} creep pick${s.creepCount>1?"s":""} <b>−${12*s.creepCount}</b>`);
+  const raw=mid+5*s.good-5*s.miss-12*s.creepCount;
+  const sl=el("p","scoreline");
+  sl.innerHTML=`How ${r.score} adds up: `+parts.join(" · ")+(raw>topB?` (this ending tops out at ${topB})`:raw<floor?` (this ending can't go below ${floor})`:"");
+  root.appendChild(sl);
 
   /* 5. buttons */
-  const btns=el("div","rbtns");
-  const share=el("button","btn primary","Share result");
-  const two=el("div","two");
-  const again=el("button","btn ghost","Try again");again.onclick=()=>start(sc.id,false);
+  const btns=el("div","rbtns"),share=el("button","btn primary","Share result"),two=el("div","two");
+  const again=el("button","btn ghost","Try again");again.onclick=()=>start(sc,false);
   const home=el("button","btn ghost","Home");home.onclick=goHome;
-  two.append(again,home);btns.append(share,two);r.appendChild(btns);
+  two.append(again,home);btns.append(share,two);root.appendChild(btns);
   show("result");
 
-  /* fill the group chat (AI with scripted fallback), one message at a time */
   const fill=async msgs=>{
     body.replaceChildren();
     for(const m of msgs){
@@ -1500,26 +1867,24 @@ function renderResult(run){
     }
   };
   let chat=null;
-  share.onclick=()=>shareResult({sc,o,title,score,tier,chat});
+  share.onclick=()=>shareResult(sc,r,chat);
   if(aiOn&&sample){
     body.innerHTML='<div class="gm fr"><div class="bub"><span class="typing" aria-label="typing"><i></i><i></i><i></i></span></div></div>';
-    aiGroupChat(o,tone).then(msgs=>{if(!alive(run))return;chat=msgs;gh.appendChild(el("span","aitag","AI"));fill(msgs);})
-      .catch(()=>{if(!alive(run))return;chat=fallbackChat(tone,o.kind);fill(chat);});
-  }else{chat=fallbackChat(tone,o.kind);fill(chat);}
+    aiGroupChat(r,key).then(m=>{if(!alive(run))return;chat=m;gh.appendChild(el("span","aitag","AI"));fill(m);})
+      .catch(()=>{if(!alive(run))return;chat=fallbackChat(key);fill(chat);});
+  }else{chat=fallbackChat(key);fill(chat);}
 }
-async function shareResult({sc,o,title,score,tier,chat}){
+async function shareResult(sc,r,chat){
   const quote=(chat||[]).find(m=>m.from==="me");
-  const text=`read the room. · ${sc.char.name} at ${sc.title}\n${o.title} · ${title} · ${score}/100 (${tier})`+(quote?`\nwhat she told the group chat: "${quote.text}"`:"");
+  const text=`cold approach. · ${sc.char.name} at ${sc.title}\n${r.name} · ${r.temperatureName} · ${r.score}/100`+(quote?`\nwhat she told the group chat: "${quote.text}"`:"");
   try{
-    if(navigator.share){await navigator.share({title:"Read the Room",text});return;}
+    if(navigator.share){await navigator.share({title:"Cold Approach",text});return;}
     await navigator.clipboard.writeText(text);toast("Copied to clipboard");
   }catch(e){if(e&&e.name==="AbortError")return;toast("Couldn't share from here");}
 }
 
 function goHome(){RUN++;clearTimeout(introTimer);RTR.stop();renderHome();}
 $("pquit").onclick=goHome;$("mquit").onclick=goHome;
-
-/* keep pixel stages crisp when the viewport changes */
 let rz=null;
 window.addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(()=>{
   const on=document.querySelector(".screen.on");if(!on)return;

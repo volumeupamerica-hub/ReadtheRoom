@@ -218,7 +218,7 @@ test("2+ creep picks: Screenshotted overrides any ending, Ice Cold, band 0–15"
   assert.equal(r.result.ending, "screenshotted"); assert.equal(r.result.temperature, 0);
   assert.ok(r.result.score >= 0 && r.result.score <= 15);
   const one = E.headOut(s, play(E.newRun(s), s, C.creep, C.none, C.none));
-  assert.equal(one.result.ending, "cleanExit");
+  assert.equal(one.result.ending, "leftEarly");   // a creep pick turns a clean exit into left early
 });
 
 test("score formula: floor + clamp(round(range/2) + 5g − 5m − 12c, 0, range)", () => {

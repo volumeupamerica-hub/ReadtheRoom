@@ -210,7 +210,8 @@
     if (!canDecide(sc, s)) throw new Error("can't leave yet");
     const base = { ...s, askedKind: "exit", askTiming: timingClass(sc, s), askDetail: timingDetail(sc, s) };
     if (s.windowOpen) return finish(sc, base, "missed", {});
-    const clean = s.beatsPlayed >= 3 || s.windowExpired || s.closingSeen;
+    /* a creep pick turns a later clean exit into left early (decided Dec 3) */
+    const clean = s.creepCount === 0 && (s.beatsPlayed >= 3 || s.windowExpired || s.closingSeen);
     return finish(sc, base, clean ? "cleanExit" : "leftEarly", {});
   }
 

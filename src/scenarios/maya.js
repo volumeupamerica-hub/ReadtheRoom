@@ -1,4 +1,4 @@
-/* Maya · The Line at Grindhouse. DRAFT for approval (Dec 2).
+/* Maya · The Line at Grindhouse. Approved Dec 3.
    Beats 1–4 are converted from reference/prototype-digits.html (lines kept unless noted);
    beats 5–6 and the ending lines are new. See docs/scripts/maya.md for the readable version. */
 (function (root, data) {
@@ -27,7 +27,7 @@
   ],
   intro: "You're in line at Grindhouse Coffee. The woman in front of you is squinting at a menu board where every drink has been renamed something unhinged.",
   cues: ["arms crossed, eyes on her phone", "polite, half-turned toward the menu", "relaxed, keeps glancing back at you", "turned fully toward you, laughing easily"],
-  /* PROPOSED extension: body-language lines she adds the moment the hidden window opens or closes,
+  /* Approved extension: body-language lines she adds the moment the hidden window opens or closes,
      so the timing is always readable from her, whichever route opened it. */
   windowCues: {
     opened: "lingers, in no hurry to turn back around",
