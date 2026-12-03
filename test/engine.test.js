@@ -242,3 +242,23 @@ test("functions don't mutate the state they're given", () => {
   E.choose(s, r, C.spark); E.headOut(s, E.choose(s, r, C.spark));
   assert.equal(JSON.stringify(r), snap);
 });
+
+test("timeline tags are relative: Hotter / Cooler / Holding", () => {
+  const s = sc(50);
+  const r = play(E.newRun(s), s, C.curious10, C.miss, C.none);
+  assert.deepEqual(r.picks.map(E.pickTag), ["Hotter", "Cooler", "Holding"]);
+});
+
+test("timing story: in window, too late by N beats, early, after a creep", () => {
+  const s = sc(52);
+  const lab = { ...C.spark, label: "the egg pin" };
+  let r = E.ask(s, play(E.newRun(s), s, lab), "number");
+  assert.equal(E.timingStory(s, r).kind, "inWindow");
+  assert.match(E.timingStory(s, r).text, /right after the egg pin/);
+  r = E.ask(s, play(E.newRun(s), s, lab, C.none, C.none, C.none), "number");   // open after 1–2, closed at 3, asked after 4
+  const st = E.timingStory(s, r);
+  assert.equal(st.kind, "late"); assert.equal(st.openedAfter, 1); assert.equal(st.closedAfter, 2); assert.equal(st.beatsLate, 2);
+  assert.match(st.text, /You stayed two beats too long/);
+  assert.equal(E.timingStory(s, E.ask(s, play(E.newRun(s), s, C.none), "number")).kind, "early");
+  assert.equal(E.timingStory(s, E.headOut(s, play(E.newRun(s), s, C.creep, C.none, C.none))).kind, "creep");
+});

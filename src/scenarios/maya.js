@@ -23,7 +23,7 @@
     "The line is long. Everyone is tired.",
     "The woman in front of you is squinting at the menu board.",
     "Every drink on it has been renamed something unhinged.",
-    "Your goal: read her. Get the number, or know when to head out."   // NEW wording: a clean exit is a full win
+    "Your goal: read her. If the moment's there, ask."   // wording from DESIGN.md §3.2
   ],
   intro: "You're in line at Grindhouse Coffee. The woman in front of you is squinting at a menu board where every drink has been renamed something unhinged.",
   cues: ["arms crossed, eyes on her phone", "polite, half-turned toward the menu", "relaxed, keeps glancing back at you", "turned fully toward you, laughing easily"],
@@ -38,7 +38,7 @@
       { t: "I think it's a latte that went to therapy.", style: "playful", d: 12, tag: "good",
         r: "Ha! It's definitely been through something.", c: "snorts, turns halfway toward you",
         why: "Riffing on what's right in front of you is the easiest, lowest-pressure opener." },
-      { t: "Hey, you're really pretty.", style: "bold", d: -12, tag: "creep",
+      { t: "Hey, you're really pretty.", label: "the “you're really pretty”", style: "bold", d: -12, tag: "creep",
         r: "…Thanks.", c: "turns back to the menu board",
         why: "Leading with looks puts a stranger on the spot. There's no good reply to it." },
       { t: "Smile and say nothing.", act: true, style: "safe", d: 1, tag: "ok",
@@ -63,7 +63,7 @@
         why: "She shared a stress and you made it about you. Conversation is a volley, not a monologue." }
     ]},
     { narr: "The barista calls out: “Oat latte for… Myra?”", npc: "That's me. Apparently.", choices: [
-      { t: "Myra. Mysterious. New name, new life.", style: "playful", spark: true, d: 10, tag: "good",
+      { t: "Myra. Mysterious. New name, new life.", label: "the Myra bit", style: "playful", spark: true, d: 10, tag: "good",
         r: "Myra doesn't have a client call. Myra is free.", c: "plays along, grinning",
         why: "Playful, and you gave her a bit to run with." },
       { t: "Is that not your name?", style: "safe", d: 4, tag: "ok",
@@ -73,22 +73,22 @@
         r: "It's fine! Really. It's fine.", c: "winces, cheeks a little pink",
         why: "Making a scene on someone's behalf is embarrassing for them, not chivalrous." },
       /* NEW, depends on her state (bold, boldMin 50) */
-      { t: "For the record, I'd have gotten your name right.", style: "bold", spark: true, d: 8, tag: "good",
+      { t: "For the record, I'd have gotten your name right.", label: "the name line", style: "bold", spark: true, d: 8, tag: "good",
         r: "Smooth. Okay. It's Maya, for the record.", c: "grins, turning back toward you",
         why: "A little confident, aimed at the moment and not at her looks. It lands because she's already enjoying this.",
         lo: { d: -4, r: "Okay…?", c: "half-smiles, unsure what to do with that",
               why: "Confident lines need some warmth banked first. Before that, it's a stranger being smooth at you." } }
     ]},
     { narr: "She's at the lid station, juggling her laptop bag and drink.", npc: null, choices: [
-      { t: "Is that pin on your bag a tiny fried egg?", style: "curious", spark: true, d: 7, tag: "good",
+      { t: "Is that pin on your bag a tiny fried egg?", label: "the egg pin", style: "curious", spark: true, d: 7, tag: "good",
         r: "It is. He's my emotional support egg.", c: "lights up, taps the pin",
         why: "A specific, non-physical observation. It shows you notice her, not just her looks." },
       /* CHANGED from "Good luck making that dentist edgy.": the dentist only comes up if you asked about the call */
-      { t: "Good luck on the call. You survived the line, you can survive a client.", style: "playful", spark: true, d: 7, tag: "good",
+      { t: "Good luck on the call. You survived the line, you can survive a client.", label: "the good-luck callback", style: "playful", spark: true, d: 7, tag: "good",
         r: "Honestly? The line was worse.", c: "laughs, sipping her latte",
         why: "Callbacks show you were actually listening." },
       /* NEW action, depends on her state: sometimes the best move doesn't need a line */
-      { t: "Steady her cup while she wrestles the lid.", act: true, style: "safe", spark: true,
+      { t: "Steady her cup while she wrestles the lid.", label: "steadying her cup", act: true, style: "safe", spark: true,
         dIf: { min: 50, hi: 7, lo: -4 },
         rHi: "Oh, thank you. I'm two hands short today.", cHi: "lets you, then smiles up at you",
         whyHi: "Small, practical help, offered once she's comfortable with you. Sometimes the best move doesn't need a line.",
@@ -100,13 +100,13 @@
     ]},
     /* NEW */
     { narr: "Lid on. She glances at her phone.", npc: "Fourteen minutes. That's enough time to walk there and panic.", choices: [
-      { t: "Fourteen minutes is basically a vacation.", style: "playful", spark: true, d: 6, tag: "good",
+      { t: "Fourteen minutes is basically a vacation.", label: "the vacation line", style: "playful", spark: true, d: 6, tag: "good",
         r: "That is a deeply unhinged way to see it. I'm taking it.", c: "laughs, tucks the phone away",
         why: "Reframing her stress as a joke she can borrow. Light, and it's about her situation." },
       { t: "What does panicking look like for you?", style: "curious", d: 4, tag: "ok",
         r: "Fonts. I panic about fonts.", c: "smiles, adjusting her bag",
         why: "Fine follow-up, though it keeps her thinking about the stress." },
-      { t: "Want company on the walk?", style: "bold", spark: true,
+      { t: "Want company on the walk?", label: "offering to walk with her", style: "bold", spark: true,
         dIf: { min: 62, hi: 6, lo: -6 },
         rHi: "…It's two blocks. Sure, why not.", cHi: "holds the door, waits for you",
         whyHi: "It only works because she's clearly enjoying this. You asked rather than assumed, and a no would've been easy.",
@@ -121,13 +121,13 @@
       { t: "Same. Go crush it.", style: "safe", d: 4, tag: "good",
         r: "I will. Probably.", c: "smiles, pushing the door open",
         why: "Matching her energy and letting her go easily. Exactly right for a goodbye." },
-      { t: "Go. Before the line comes back for you.", style: "playful", spark: true, d: 5, tag: "good",
+      { t: "Go. Before the line comes back for you.", label: "the door joke", style: "playful", spark: true, d: 5, tag: "good",
         r: "Ha. It knows where I live.", c: "grins back at you over her shoulder",
         why: "One last callback on her way out. It leaves her smiling." },
       { t: "Wait, one more thing…", style: "bold", d: -5, tag: "miss",
         r: "…Yes?", c: "pauses, hand still on the door",
         why: "Stalling someone who's leaving puts pressure on them. If you've got something to say, just say it." },
-      { t: "Follow her out, still talking.", act: true, style: "bold", d: -10, tag: "creep",
+      { t: "Follow her out, still talking.", label: "following her out", act: true, style: "bold", d: -10, tag: "creep",
         r: "Okay, I really do have to go…", c: "walks a little faster",
         why: "Crowding someone who's leaving is the fastest way to feel creepy. Let them set the distance." }
     ]}

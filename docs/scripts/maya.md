@@ -16,7 +16,7 @@ Deltas are before the style multiplier and staleness. ✦ = spark (counts only i
 > The line is long. Everyone is tired.
 > The woman in front of you is squinting at the menu board.
 > Every drink on it has been renamed something unhinged.
-> Your goal: read her. Get the number, or know when to head out.
+> Your goal: read her. If the moment's there, ask.
 
 **Window cues (proposed):** when the window opens she _lingers, in no hurry to turn back around_; when it closes she _glances at the time again_.
 

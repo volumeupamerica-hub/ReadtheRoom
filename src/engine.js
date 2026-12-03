@@ -140,7 +140,7 @@
     if (!open && s.windowOpen) { windowEvent = "closed"; n.windowExpired = true; n.expiredAtBeat = beat; }
     n.windowOpen = open;
     n.picks = [...s.picks, {
-      beat, t: c.t, act: !!c.act, style: c.style, tag: res.tag, d: res.d, r: res.r, c: res.c, why: res.why,
+      beat, t: c.t, label: c.label, act: !!c.act, style: c.style, tag: res.tag, d: res.d, r: res.r, c: res.c, why: res.why,
       react: res.react, spark: res.spark, branch: res.branch, boldMisfire: !!res.boldMisfire,
       before, after: n.interest, moodBefore: bucket(before), moodAfter: bucket(n.interest), windowEvent
     }];
@@ -252,6 +252,45 @@
              leftEarly: "leftEarly", bowedOut: "bowedOut", no: "no", secondNo: "no", screenshotted: "bad" }[r.ending];
   }
 
+  /* ---------------- timeline (Results "How you read her") ---------------- */
+  /* relative tag per pick: never a number */
+  const pickTag = pk => (pk.after > pk.before ? "Hotter" : pk.after < pk.before ? "Cooler" : "Holding");
+
+  /* where the window opened / closed and how the decision landed against it.
+     Window beats are "open after beat N". Returns { kind, openedAfter, closedAfter, beatsLate, text }. */
+  const NUM = ["zero", "one", "two", "three", "four", "five", "six"];
+  const beatsWord = n => (NUM[n] || n) + (n === 1 ? " beat" : " beats");
+  function timingStory(sc, s) {
+    const n = s.beatsPlayed, picks = s.picks;
+    const opened = picks.filter(p => p.windowEvent === "opened").pop() || null;
+    const closed = opened ? picks.find(p => p.beat > opened.beat && p.windowEvent === "closed") || null : null;
+    const name = p => p.label || (p.act ? p.t.replace(/\.$/, "").toLowerCase() : `“${p.t}”`);
+    const base = { openedAfter: opened ? opened.beat : null, closedAfter: closed ? closed.beat - 1 : null, beatsLate: 0 };
+    const leaving = s.askedKind === "exit";
+    if (s.creepCount > 0) {
+      const c = picks.find(p => p.tag === "creep");
+      return { ...base, kind: "creep", text: `After ${name(c)}, there was no right moment left.` };
+    }
+    if (s.windowOpen) {
+      return { ...base, kind: "inWindow",
+        text: leaving ? `Your window opened right after ${name(opened)}, and you left while it was open.`
+                      : `You asked inside your window, right after ${name(opened)}.` };
+    }
+    if (closed) {
+      const late = n - base.closedAfter;
+      return { ...base, kind: "late", beatsLate: late,
+        text: `Your window was right after ${name(opened)}. You stayed ${beatsWord(late)} too long.` +
+              (leaving ? " Leaving once it had passed was the right call." : "") };
+    }
+    if (!s.hadSpark) {
+      return { ...base, kind: "early",
+        text: leaving ? "Nothing had sparked yet, so there was no moment to miss." : "You asked before anything had really sparked." };
+    }
+    return { ...base, kind: "neverWarm",
+      text: leaving ? "She never warmed up enough for a window, so heading out was a fair read."
+                    : "There were good moments, but she never warmed up enough for a window." };
+  }
+
   /* ---------------- script validation ---------------- */
   function validate(sc) {
     const errs = [], p = sc.profile;
@@ -289,6 +328,6 @@
   return {
     STYLES, MAX_BEATS, BANDS, ENDING_NAMES, TEMPS, bucket,
     newRun, present, resolve, choose, windowIsOpen, timingClass, timingDetail,
-    canDecide, mustDecide, ask, backup, headOut, score, temperature, endLine, chatKey, validate
+    canDecide, mustDecide, ask, backup, headOut, score, temperature, endLine, chatKey, pickTag, timingStory, validate
   };
 });
