@@ -1,0 +1,2162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E0E12">
+<title>Cold Approach</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<!-- Built file. Sources: src/*.js and data/*.json; edit those, then run: node tools/build.js
+     The blocks between "@inline" and "@end" markers are generated. -->
+<style>
+  /* ---------- "Group Chat" tokens (docs/DESIGN.md §2) ---------- */
+  :root{
+    --bg:#0E0E12; --bg-deep:#08080B; --surface:#1A1A22; --surface-2:#23232D; --tray:#15151B;
+    --border:#2A2A35; --border-2:#2F2F3C; --text:#F2F2F5; --muted:#9A9AAB;
+    --lime:#C6F432; --lilac:#B69CFF; --coral:#FF8A5B; --ink:#0E0E12;
+    --t-ice:#6FC8FF; --t-cool:#9DB4FF; --t-warm:#FF8A5B; --t-hot:#FF5C7A;
+    --r-card:26px; --r-panel:20px;
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  body{overflow-x:hidden}
+  button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  button:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+  h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;letter-spacing:-.01em}
+  .app{max-width:480px;margin:0 auto;min-height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  .screen{display:none}
+  .screen.on{display:flex}
+
+  /* pixel stages: canvas is a whole-number multiple of 180×100, cropped by the box */
+  .stage{position:relative;overflow:hidden;border-radius:22px;background:#1b1418;flex:none}
+  .stage canvas{position:absolute;top:0;left:0;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+  .cue{position:absolute;left:10px;right:10px;top:10px;display:flex;justify-content:center;pointer-events:none}
+  .cue span{background:rgba(14,14,18,.88);font-size:13px;font-style:italic;padding:6px 13px;border-radius:99px;max-width:100%;text-align:center}
+  .cue span:empty{display:none}
+
+  .btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:99px;border:none;font-weight:600;font-size:16px;padding:0 22px;width:100%}
+  .btn.primary{background:var(--lime);color:var(--ink)}
+  .btn.ghost{background:transparent;border:1.5px solid var(--border-2);color:var(--text)}
+  .btn:disabled{opacity:.35;cursor:default}
+  .btn:not(:disabled):active{transform:scale(.98)}
+  .iconbtn{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--border-2);background:var(--surface);display:grid;place-items:center;flex:none}
+  .iconbtn svg{width:20px;height:20px}
+  .chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:7px 12px;border-radius:99px;background:var(--surface);border:1px solid var(--border);color:var(--text)}
+  .chip b{color:var(--lime);font-weight:600}
+  .label{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+
+  /* ---------- HOME ---------- */
+  #home{flex-direction:column;gap:18px;padding:26px 16px 36px}
+  .wordmark{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:46px;line-height:.95;letter-spacing:-.035em}
+  .wordmark span{color:var(--lime)}
+  .tagline{margin:8px 0 0;color:var(--muted);font-size:15px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .hero{background:var(--surface);border-radius:var(--r-card);overflow:hidden;display:flex;flex-direction:column}
+  .hero .stage{border-radius:0;width:100%}
+  .hero .meta{padding:14px 16px 16px;display:flex;flex-direction:column;gap:12px}
+  .hero .tag{align-self:flex-start;background:var(--lime);color:var(--ink);font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px}
+  .hero h2{font-size:24px}
+  .hero .sub{color:var(--muted);font-size:14px;margin-top:3px}
+  .threads{display:flex;flex-direction:column;background:var(--surface);border-radius:var(--r-panel);overflow:hidden}
+  .thread{display:grid;grid-template-columns:48px 1fr auto;gap:12px;align-items:center;text-align:left;background:none;border:none;padding:12px 14px;min-height:72px;border-top:1px solid var(--border);width:100%}
+  .thread:first-child{border-top:none}
+  button.thread:active{background:var(--surface-2)}
+  .thread.soon{opacity:.5}
+  .av{width:48px;height:48px;border-radius:50%;overflow:hidden;background:var(--surface-2)}
+  .av img{width:100%;height:100%;display:block;image-rendering:pixelated}
+  .thread b{font-weight:600;font-size:15px;display:block}
+  .thread .prev{color:var(--muted);font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+  .thread .min{min-width:0}
+  .thread .score{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:15px;text-align:right}
+  .thread .score small{display:block;font-family:Inter,sans-serif;font-weight:500;font-size:11px;color:var(--muted)}
+  .newtag{background:var(--lilac);color:var(--ink);font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px}
+  .soontag{border:1px solid var(--border-2);color:var(--muted);font-size:11px;font-weight:600;padding:3px 8px;border-radius:99px;white-space:nowrap}
+  .toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--surface);border-radius:var(--r-panel);padding:14px 16px;font-size:15px}
+  .toggle small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+  .switch{width:52px;height:32px;border-radius:99px;background:var(--border-2);border:none;position:relative;flex:none;transition:background .2s}
+  .switch::after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:var(--text);transition:left .2s}
+  .switch[aria-checked="true"]{background:var(--lilac)}
+  .switch[aria-checked="true"]::after{left:24px;background:var(--ink)}
+  .switch:disabled{opacity:.4;cursor:default}
+  .foot{color:var(--muted);font-size:12px;text-align:center;margin-top:4px}
+
+  /* ---------- INTRO ---------- */
+  #intro{flex-direction:column;min-height:100dvh;background:var(--bg-deep);padding:20px 24px 28px;cursor:pointer}
+  #intro .skip{align-self:flex-end;background:none;border:none;color:var(--muted);font-size:14px;min-height:44px;padding:0 4px;text-decoration:underline;text-underline-offset:3px}
+  .ilines{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px}
+  .iline{font-family:"Space Grotesk",sans-serif;font-weight:500;font-size:22px;line-height:1.3;opacity:.16;transition:opacity .8s ease}
+  .iline.on{opacity:1}
+  .iline.first{font-family:Inter,sans-serif;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.14em;color:var(--muted)}
+  .iline.goal{color:var(--lime)}
+  .ifoot{display:flex;flex-direction:column;align-items:center;gap:10px}
+  #ihint{font-size:13px;color:var(--muted)}
+
+  /* ---------- PLAY ---------- */
+  #play{flex-direction:column;height:100dvh}
+  .ptop{display:flex;align-items:center;gap:12px;padding:10px 14px}
+  .ptop .t{flex:1;min-width:0}
+  .ptop b{font-family:"Space Grotesk",sans-serif;font-size:18px;display:block}
+  .ptop small{color:var(--muted);font-size:13px}
+  #play .stage{margin:0 14px}
+  .log{flex:1;overflow-y:auto;padding:14px 14px 10px;display:flex;flex-direction:column;gap:8px;scroll-behavior:smooth}
+  .msg{display:flex;gap:8px;align-items:flex-end;animation:pop .25s ease-out}
+  @keyframes pop{from{opacity:0;transform:translateY(6px)}}
+  .msg .bub{max-width:80%;padding:10px 14px;border-radius:20px;font-size:15px;line-height:1.38}
+  .msg.them .bub{background:var(--surface-2);border-bottom-left-radius:6px}
+  .msg.them img{width:24px;height:24px;border-radius:50%;image-rendering:pixelated;flex:none;background:var(--surface-2)}
+  .msg.you{justify-content:flex-end}
+  .msg.you .bub{background:var(--lilac);color:var(--ink);border-bottom-right-radius:6px}
+  .msg.you.act .bub{background:transparent;color:var(--lilac);border:1.5px dashed var(--lilac);font-style:italic}
+  .narr{align-self:center;max-width:92%;text-align:center;color:var(--muted);font-size:14px;font-style:italic;padding:4px 6px;animation:pop .25s ease-out}
+  .bodyl{font-size:13px;color:var(--muted);font-style:italic;padding:0 0 2px 34px;margin-top:-3px;animation:pop .25s ease-out}
+  .typing{display:inline-flex;gap:4px;padding:3px 0}
+  .typing i{width:6px;height:6px;border-radius:50%;background:var(--muted);animation:blink 1s infinite}
+  .typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+  @keyframes blink{50%{opacity:.25}}
+  .tray{background:var(--tray);border-top:1px solid var(--border);padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px;border-radius:22px 22px 0 0}
+  .tray:empty{display:none}
+  .opt{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;border:1.5px solid var(--border-2);background:var(--surface-2);border-radius:18px;padding:12px 14px;min-height:48px;font-size:15px;line-height:1.3;transition:border-color .15s,transform .1s}
+  .opt:not(:disabled):hover{border-color:var(--lilac)}
+  .opt:not(:disabled):active{transform:scale(.985)}
+  .opt.act{border-style:dashed;font-style:italic;color:#D8D8E2}
+  .opt svg{width:18px;height:18px;flex:none;margin-top:1px;color:var(--lilac)}
+  .opt:disabled{opacity:.4;cursor:default}
+  .opt.picked{opacity:1;border-color:var(--lilac)}
+  /* the quiet Ask now / Head out row */
+  .decide{display:flex;gap:8px;margin-top:2px}
+  .decide button{flex:1;min-height:44px;border-radius:99px;background:transparent;border:1.5px solid var(--border-2);color:var(--muted);font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px}
+  .decide button svg{width:16px;height:16px}
+  .decide .askb{color:var(--lilac);border-color:#3b3456}
+  .decide button:not(:disabled):hover{border-color:var(--lilac);color:var(--text)}
+  .decide button:disabled{opacity:.4;cursor:default}
+
+  /* ---------- THE MOMENT ---------- */
+  #moment{flex-direction:column;min-height:100dvh;background:var(--bg-deep);padding-bottom:20px}
+  #moment .stage{margin:0 14px}
+  .vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 45%,rgba(8,8,11,.75) 100%)}
+  .mnarr{padding:16px 18px 2px;text-align:center}
+  .mnarr p{margin:0;font-size:16px;line-height:1.4}
+  .mnarr small{display:block;margin-top:8px;color:var(--muted);font-size:13px}
+  .asks{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px}
+  .asks:empty{display:none}
+  .ask{display:flex;flex-direction:column;gap:10px;align-items:flex-start;text-align:left;background:var(--surface);border:1.5px solid var(--border-2);border-radius:20px;padding:14px;min-height:118px;font-size:14px;line-height:1.32}
+  .ask .ic{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#2a2440;color:var(--lilac)}
+  .ask .ic svg{width:19px;height:19px}
+  .ask:not(:disabled):hover{border-color:var(--lilac)}
+  .ask:disabled{opacity:.35;cursor:default}
+  .ask.picked{opacity:1;border-color:var(--lilac);background:#221f33}
+  .mlog{display:flex;flex-direction:column;gap:8px;padding:0 14px}
+  .mfoot{padding:14px}
+  .mfoot:empty{display:none}
+
+  /* ---------- RESULTS ---------- */
+  #result{flex-direction:column;gap:16px;padding:18px 16px 36px}
+  .rtop{display:flex;align-items:center;gap:12px}
+  .rtop .t{flex:1;color:var(--muted);font-size:14px}
+  .heroc{border-radius:var(--r-card);padding:18px;color:var(--ink);display:flex;flex-direction:column;gap:12px}
+  .heroc.t0{background:var(--t-ice)} .heroc.t1{background:var(--t-cool)} .heroc.t2{background:var(--t-warm)} .heroc.t3{background:var(--t-hot)}
+  .heroc .said{display:flex;gap:8px;align-items:flex-end}
+  .heroc .said img{width:28px;height:28px;border-radius:50%;image-rendering:pixelated;background:rgba(14,14,18,.2)}
+  .heroc .said .bub{background:var(--ink);color:var(--text);padding:10px 14px;border-radius:20px;border-bottom-left-radius:6px;font-size:15px;line-height:1.38;max-width:85%}
+  .heroc .said .bub.stage{background:transparent;color:var(--ink);font-style:italic;padding-left:0}
+  .heroc .said .bl{display:block;color:var(--muted);font-size:12px;font-style:italic;margin-top:4px}
+  .heroc .row{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+  .heroc h2{font-size:30px;line-height:1.05}
+  .heroc .osub{font-size:14px;margin-top:4px;opacity:.82}
+  .heroc .score{text-align:right;flex:none}
+  .heroc .score b{font-family:"Space Grotesk",sans-serif;font-size:48px;line-height:.9;display:block}
+  .heroc .score small{font-size:12px;font-weight:600;opacity:.75}
+  .hchips{display:flex;gap:6px;flex-wrap:wrap}
+  .hchips span{background:var(--ink);color:var(--text);font-size:13px;font-weight:600;padding:6px 12px;border-radius:99px}
+  .panel{background:var(--surface);border-radius:var(--r-panel);padding:16px}
+  .panel h3{font-size:18px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .aitag{font-family:Inter,sans-serif;font-size:11px;font-weight:700;color:var(--ink);background:var(--lilac);padding:3px 8px;border-radius:99px}
+  .gc{margin-top:12px;background:var(--bg);border-radius:18px;overflow:hidden;border:1px solid var(--border)}
+  .gchead{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--border)}
+  .stackav{display:flex}
+  .stackav i,.stackav img{width:28px;height:28px;border-radius:50%;border:2px solid var(--bg);display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700;color:var(--ink);margin-left:-8px;image-rendering:pixelated}
+  .stackav :first-child{margin-left:0}
+  .gchead .t{flex:1;min-width:0}
+  .gchead b{display:block;font-size:14px}
+  .gchead small,.gchead time{color:var(--muted);font-size:12px}
+  .gcbody{display:flex;flex-direction:column;gap:6px;padding:12px}
+  .gm{display:flex;flex-direction:column;max-width:82%;animation:pop .25s ease-out}
+  .gm .who{font-size:11px;font-weight:700;margin:0 0 2px 10px}
+  .gm .bub{padding:8px 12px;border-radius:18px;font-size:14px;line-height:1.36}
+  .gm.me{align-self:flex-end}
+  .gm.me .bub{background:var(--text);color:var(--ink);border-bottom-right-radius:6px}
+  .gm.fr{align-self:flex-start}
+  .gm.fr .bub{background:var(--surface-2);border-bottom-left-radius:6px}
+  .timeline{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column}
+  .timeline li{display:grid;grid-template-columns:28px 1fr;gap:10px;position:relative;padding-bottom:16px}
+  .timeline li:not(:last-child)::before{content:"";position:absolute;left:13px;top:30px;bottom:2px;width:2px;background:var(--border)}
+  .timeline li:last-child{padding-bottom:0}
+  .timeline li.mark{padding-bottom:12px}
+  .timeline li.mark .tl{align-self:center;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--lilac)}
+  .tic{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;color:var(--ink)}
+  .tic svg{width:15px;height:15px}
+  .tic.good{background:var(--lime)} .tic.miss,.tic.creep{background:var(--coral)} .tic.ok{background:var(--border-2);color:var(--text)}
+  .tic.tic-ask{background:var(--lilac)} .tic.start{background:var(--surface-2);color:var(--muted)}
+  .tic.win{width:14px;height:14px;margin:7px;background:transparent;border:2px solid var(--lilac)}
+  .tl q{font-weight:500;quotes:"“" "”" "‘" "’";font-size:15px;line-height:1.35}
+  .tl .act{font-style:italic;font-weight:500;font-size:15px}
+  .tl .her{display:block;color:var(--muted);font-style:italic;font-size:13px;margin-top:3px}
+  .tl .mt{display:inline-block;font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;margin-top:6px;background:var(--surface-2);color:var(--text)}
+  .tl .mt.Hotter{color:var(--t-hot)} .tl .mt.Cooler{color:var(--t-ice)} .tl .mt.Holding{color:var(--muted)} .tl .mt.askt{color:var(--lilac)}
+  .tl .why{display:block;font-size:13px;line-height:1.4;margin-top:6px;color:#C9C9D4}
+  .scoreline{font-size:14px;line-height:1.5;color:var(--muted);margin:0;padding:0 4px}
+  .scoreline b{color:var(--text)}
+  .rbtns{display:flex;flex-direction:column;gap:10px}
+  .rbtns .two{display:flex;gap:10px}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--text);color:var(--ink);font-weight:600;font-size:14px;padding:10px 16px;border-radius:99px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+  .toast.on{opacity:1}
+
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HOME -->
+  <section id="home" class="screen on" aria-label="Home">
+    <div>
+      <h1 class="wordmark">cold<br>approach<span>.</span></h1>
+      <p class="tagline">Get the number. Don't be weird about it.</p>
+    </div>
+    <div class="chips" id="homeChips"></div>
+    <div class="label">Today's room</div>
+    <div id="daily"></div>
+    <div class="label">All rooms</div>
+    <div class="threads" id="threads"></div>
+    <p class="foot">No meter. She is the readout.</p>
+  </section>
+
+  <!-- INTRO -->
+  <section id="intro" class="screen" aria-label="Intro">
+    <button class="skip" id="iskip">Skip intro</button>
+    <div class="ilines" id="ilines" aria-live="polite"></div>
+    <div class="ifoot"><span id="ihint">Tap to continue</span><button class="btn primary" id="ibegin" disabled>Begin</button></div>
+  </section>
+
+  <!-- PLAY -->
+  <section id="play" class="screen" aria-label="Conversation">
+    <div class="ptop">
+      <button class="iconbtn" id="pquit" aria-label="Back to home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="t"><b id="pName"></b><small id="pPlace"></small></div>
+    </div>
+    <div class="stage" id="pStage">
+      <canvas id="pCanvas" role="img" aria-label=""></canvas>
+      <div class="cue"><span id="pCue" aria-live="polite"></span></div>
+    </div>
+    <div class="log" id="log" aria-live="polite"></div>
+    <div class="tray" id="tray"></div>
+  </section>
+
+  <!-- THE MOMENT -->
+  <section id="moment" class="screen" aria-label="The moment">
+    <div class="ptop">
+      <button class="iconbtn" id="mquit" aria-label="Back to home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="t"><b>The moment</b><small id="mSub"></small></div>
+    </div>
+    <div class="stage" id="mStage">
+      <canvas id="mCanvas" role="img" aria-label=""></canvas>
+      <div class="vignette"></div>
+      <div class="cue"><span id="mCue" aria-live="polite"></span></div>
+    </div>
+    <div class="mnarr"><p id="mNarr"></p><small>No meter. Trust your read.</small></div>
+    <div class="asks" id="asks" role="group" aria-label="What do you do?"></div>
+    <div class="mlog" id="mlog" aria-live="polite"></div>
+    <div class="mfoot" id="mfoot"></div>
+  </section>
+
+  <!-- RESULTS -->
+  <section id="result" class="screen" aria-label="Results"></section>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<!-- @inline src/renderer.js -->
+<script>
+/* =====================================================================
+   PIXEL RENDERER (ported from reference/character-template.html)
+   One offscreen WebGL canvas renders the 180×100 scene; visible 2D
+   canvases copy it at a whole-number scale with nearest-neighbour.
+   ===================================================================== */
+const RTR=(function(){
+/* ---------- character sheets ---------- */
+const CHARACTERS={
+ maya:{
+  name:'Maya', scene:'coffee',
+  skin:'#c78a60', hair:{style:'bob', color:'#3b2519'}, eyes:'#5a3a24', lips:'#b05c4a', blush:'#d9705e',
+  face:'oval', top:{style:'crew', color:'#3f6f8f'},
+  details:['pencilBehindEar','hoopRight','bagStrap','eggPin'],
+  accent:['#211e24','#3a3640','#5c5864'],
+  moodOverrides:{0:{gaze:[-1,1],headDy:1}}
+ },
+ june:{
+  name:'June', scene:'bookstore',
+  skin:'#efc6a2', hair:{style:'bun', color:'#8b4a26'}, eyes:'#56785a', lips:'#c47262', blush:'#e48a7a',
+  face:'round', top:{style:'sweater', color:'#6b8f4e'},
+  details:['glasses','freckles'],
+  accent:['#2b211d','#4a3a32','#6a564a'],
+  moodOverrides:{0:{gaze:[-1,0]},2:{gaze:[0,1]},3:{eyes:'warm'}},
+  reactionOverrides:{amused:{gaze:[0,1],blush:1}}
+ },
+ sam:{
+  name:'Sam', scene:'wedding',
+  skin:'#8d5a3b', hair:{style:'curly', color:'#1d1410'}, eyes:'#3a2418', lips:'#9a4a3c', blush:'#c0604e',
+  face:'oval', top:{style:'blazer', color:'#7a3e8f'},
+  details:['flowerInHair'],
+  accent:['#8f2f55','#e0708f','#f6a5b8'],
+  moodOverrides:{0:{gaze:[1,0]}},          // eyes drifting to the dance floor
+  reactionOverrides:{amused:{mouth:'happy',blush:1}}   // theatrical: amused becomes a full grin
+ }
+};
+
+/* ---------- shared template ---------- */
+const MOODS=[
+ {eyes:'closed', brows:'low',     mouth:'closed',  blush:0, gaze:[0,1], headDy:0, warm:0},
+ {eyes:'open',   brows:'neutral', mouth:'neutral', blush:0, gaze:[1,0], headDy:0, warm:.33},
+ {eyes:'warm',   brows:'neutral', mouth:'warm',    blush:1, gaze:[0,0], headDy:0, warm:.66},
+ {eyes:'happy',  brows:'raised',  mouth:'happy',   blush:2, gaze:[0,0], headDy:0, warm:1}
+];
+const REACTIONS={
+ cringe:  {eyes:'wince',  brows:'furrow',   mouth:'grimace',  blush:0, gaze:[-1,0], headDx:-1, extras:['noseScrunch'], warmShift:-.3, hold:1.5},
+ confused:{eyes:'open',   brows:'confused', mouth:'squiggle', gaze:[1,-1], headDx:1, hold:1.4},
+ amused:  {eyes:'warm',   brows:'amused',   mouth:'smirk',    gaze:[1,0], warmShift:.15, hold:1.4},
+ thinking:{eyes:'open',   brows:'thinking', mouth:'pressed',  gaze:[-1,0], hold:2.2}
+};
+const REACT_BY_TAG={creep:'cringe', miss:'confused', good:'amused', ok:null};
+
+const S=[1,2,3,4,5], H=[6,7,8,9,10], C=[11,12,13,14], E=[15,16,17], K=18, W=19, V=20, L=[21,22,23], M=24, T=25, BL=26, G=[27,28,29], A=[30,31,32], GL=33, Y=34, DR=35;
+const OUT=new Uint8Array(64);for(let i=0;i<64;i++)OUT[i]=i;
+for(let i=1;i<=5;i++)OUT[i]=1;for(let i=6;i<=10;i++)OUT[i]=6;for(let i=11;i<=14;i++)OUT[i]=11;for(let i=27;i<=29;i++)OUT[i]=27;for(let i=30;i<=32;i++)OUT[i]=30;
+const isHair=i=>i>=6&&i<=10, isSkin=i=>i>=1&&i<=5;
+
+const side=(e,s)=>(e&&e.l)?e[s]:e;
+const EYES={
+ open:  ['.ssss.','kkkkk.','kwwwwv','.wwww.','..ss..'],
+ warm:  ['.ssss.','kkkkk.','kwwwwv','.swws.','......'],
+ happy: ['......','.kkkk.','k....k','.ssss.','......'],
+ closed:['......','.ssss.','kkkkkk','.wwww.','..ss..'],
+ blink: ['......','......','......','kkkkk.','..ss..'],
+ wince: {l:['......','......','kkkkkk','..kkk.','......'],
+         r:['......','.ssss.','kkkkkk','.wwww.','..ss..']}
+};
+const BROWS={
+ neutral: {rows:['..bbbbb','bb....B'],dy:0},
+ raised:  {rows:['..bbbbb','bb....B'],dy:-1},
+ low:     {rows:['.bbbbbb','b......'],dy:1},
+ furrow:  {rows:['bbbbb..','.....bB'],dy:0},
+ confused:{l:{rows:['.bbbbb.','b.....B'],dy:-2}, r:{rows:['.......','bbbbbbB'],dy:0}},
+ amused:  {l:{rows:['..bbbbb','bb....B'],dy:0},  r:{rows:['.bbbbb.','b.....B'],dy:-2}},
+ thinking:{l:{rows:['..bbbbb','bb....B'],dy:-1}, r:{rows:['.......','bbbbbbB'],dy:0}}
+};
+const MOUTHS={
+ closed:  ['........','..dddd..','.d.ll.d.','........'],
+ neutral: ['........','.dddddd.','..lhll..','........'],
+ warm:    ['d......d','.dddddd.','..lhll..','........'],
+ happy:   ['d......d','.dttttd.','..mmmm..','...ll...'],
+ smirk:   ['.......d','..ddddd.','...lhl..','........'],
+ grimace: ['......d.','.ddddd.d','d..ll...','........'],
+ squiggle:['........','..dd..d.','....dd..','...ll...'],
+ pressed: ['........','...ddddd','....ll..','........']
+};
+const EXTRAS={
+ noseScrunch(){[[30,26,S[2]],[31,26,S[2]],[33,26,S[2]],[34,26,S[2]]].forEach(a=>{if(isSkin(Gt(a[0],a[1])))P(...a);});},
+ sweatDrop(){[[48,13,DR],[47,14,DR],[48,14,GL],[47,15,DR],[48,15,DR],[48,16,DR]].forEach(a=>P(...a));}
+};
+const FACES={
+ oval: {12:9,13:11,14:12,15:13,32:12,33:12,34:11,35:11,36:10,37:9,38:8,39:7,40:5,41:3},
+ round:{12:9,13:11,14:12,15:13,32:13,33:12,34:12,35:12,36:11,37:10,38:9,39:7,40:5,41:3}
+};
+
+/* ---------- pixel buffer ---------- */
+const SW=180,SH=100,OX=58,OY=24;
+const buf=new Uint8Array(SW*SH);
+let DY=0,DX=0;
+function P(x,y,i){x=Math.round(x)+OX+DX;y=Math.round(y)+OY+DY;if(x<0||y<0||x>=SW||y>=SH)return;buf[y*SW+x]=i;}
+function Gt(x,y){x=Math.round(x)+OX+DX;y=Math.round(y)+OY+DY;if(x<0||y<0||x>=SW||y>=SH)return 0;return buf[y*SW+x];}
+function sprite(rows,x0,y0,map,mirror){rows.forEach((r,j)=>{const n=r.length;for(let i=0;i<n;i++){const c=mirror?r[n-1-i]:r[i];if(c!=='.')P(x0+i,y0+j,map[c]);}});}
+const dn=c=>c>H[0]&&c<=H[4]?c-1:c;
+
+/* curl texture for the 'curly' style: 4×4 cells, staggered, lit from the left */
+const CURL=['.hh.','h..m','h..m','.mm.'];
+function curlCol(x,y){
+ const cx=((x%4)+4)%4, cy=(((y+((x>>2)&1)*2)%4)+4)%4, k=CURL[cy][cx];
+ if(x<25)return k==='h'?H[4]:k==='m'?H[1]:H[3];
+ if(x>38)return k==='h'?H[2]:k==='m'?H[0]:H[1];
+ return k==='h'?H[3]:k==='m'?H[0]:H[2];
+}
+
+/* ---------- hair styles ---------- */
+const HAIR={
+ bob:{
+  hw:y=>y<3||y>43?0:({3:6,4:10,5:12,6:14,7:15,8:16})[y]||(y<=14?17:y<=42?18:17),
+  hl(x){if(x<=25)return 13+(25-x)*.7;if(x<=44)return 13+(x-25)*.42+((x>=35&&x%3===0)?1:0);return 18;},
+  back(){for(let y=3;y<=43;y++){const hw=this.hw(y);for(let x=32-hw;x<=31+hw;x++){if(y===43&&(x&1))continue;let c=H[1];if(x<=33-hw)c=H[2];if(y>22&&y<42&&x%5===2)c=H[0];P(x,y,c);}}},
+  front(){
+   for(let y=3;y<=24;y++){const hw=this.hw(y);for(let x=32-hw;x<=31+hw;x++){const hl=this.hl(x);if(y>=hl)continue;
+     let c=H[2];if(x<24)c=H[3];if(x>38)c=H[1];
+     if(x>25&&(((x-2*y)%7)+7)%7===0)c=dn(c);
+     if(x<25&&(x+y)%6===0)c=dn(c);
+     if(x===25&&y<12)c=H[1];
+     if(y===Math.ceil(hl)-1&&x>25&&x<45)c=H[1];
+     const d=Math.hypot(x-31.5,y-26);if(Math.abs(d-20)<.75&&y<12&&x>17&&x<38)c=x%2?H[3]:H[4];
+     P(x,y,c);}}
+   for(let y=17;y<=40;y++){const xr=20-(y>=35?(y-35)>>1:0),xl=15+(y>=38?1:0);for(let x=xl;x<=xr;x++){let c=H[1];if(x===xl)c=H[2];if(x===18&&y%3===0)c=H[0];P(x,y,c);}}
+  }
+ },
+ bun:{
+  hw:y=>y<5||y>31?0:({5:8,6:11,7:13,8:14})[y]||15,
+  back(){
+   for(let y=5;y<=31;y++){const hw=this.hw(y);for(let x=32-hw;x<=31+hw;x++){if(y===31&&(x&1))continue;let c=H[1];if(x<=33-hw)c=H[2];P(x,y,c);}}
+   for(let y=-5;y<=9;y++)for(let x=24;x<=39;x++){const d=Math.hypot(x-31.5,(y-2)*1.05);if(d>6.6)continue;
+     let c=H[2];const s=(x-31.5)+(y-2);if(s<-4)c=H[3];if(s>4)c=H[1];if(Math.abs(d-3.4)<.55&&x>30)c=H[1];if(d<1.2)c=H[1];P(x,y,c);}
+  },
+  front(){
+   for(let y=4;y<=23;y++){const hw=this.hw(y);if(!hw)continue;for(let x=32-hw;x<=31+hw;x++){
+     const ax=Math.abs(x-31.5);let hl=(x<19||x>44)?22:13+ax*.5;if(ax<1)hl=12;if(y>=hl)continue;
+     let c=H[2];if(x<26)c=H[3];if(x>38)c=H[1];
+     if(x<31&&(x+y)%5===0)c=dn(c);if(x>32&&(((x-y)%5)+5)%5===0)c=dn(c);
+     if(ax<1)c=H[1];
+     const d=Math.hypot(x-31.5,y-26);if(Math.abs(d-20)<.75&&y<12&&x>17&&x<38&&ax>=1)c=x%2?H[3]:H[4];
+     P(x,y,c);}}
+   for(let y=17;y<=35;y++){P(18+Math.round(Math.sin(y*.7)),y,H[2]);P(45+Math.round(Math.sin(y*.7+1.6)),y,H[2]);}
+  }
+ },
+ /* NEW: big shoulder-length curls with a scalloped silhouette and a curly fringe */
+ curly:{
+  hw:y=>y<1||y>41?0:({1:7,2:11,3:14,4:16,5:18,6:19,7:20,8:21})[y]||(y<=31?22:22-((y-31)>>1)),
+  back(){
+   for(let y=1;y<=41;y++){const hw=this.hw(y);for(let x=32-hw;x<=31+hw;x++){
+     const edge=x<=33-hw||x>=30+hw||y<=2||y>=40;
+     if(edge&&(((x*3+y*5)%4)+4)%4===0)continue;
+     P(x,y,curlCol(x,y));}}
+  },
+  front(){
+   for(let y=1;y<=34;y++){const hw=this.hw(y);if(!hw)continue;for(let x=32-hw;x<=31+hw;x++){
+     const ax=Math.abs(x-31.5);let hl;
+     if(x<=20||x>=43)hl=34-(((x+1)>>1)&1);
+     else hl=14+(ax>8?(ax-8)*.9:0)+(((x>>1)+(x>>2))&1);
+     if(y>=hl)continue;
+     P(x,y,curlCol(x,y));}}
+  }
+ }
+};
+
+/* ---------- signature details ---------- */
+const DETAILS={
+ pencilBehindEar:{layer:'head',draw(){for(let t=0;t<=8;t++){const x=44+Math.round(t/2),y=15+t;P(x,y,t===0?BL:t===8?A[0]:t===7?S[4]:G[1]);if(t>0&&t<7)P(x+1,y,G[0]);}}},
+ hoopRight:{layer:'head',draw(){[[46,31,G[2]],[45,32,G[1]],[47,32,G[1]],[45,33,G[1]],[47,33,G[0]],[46,34,G[0]]].forEach(a=>P(...a));}},
+ bagStrap:{layer:'body',draw(){for(let x=14;x<=52;x++){const y=Math.round(50+(x-14)*.8);P(x,y,A[2]);P(x,y+1,A[1]);P(x,y+2,A[0]);}}},
+ eggPin:{layer:'body',draw(){sprite(['.ww..','wwyyw','.wyw.','..w..'],28,61,{w:W,y:Y});}},
+ glasses:{layer:'face',draw(){
+   [[22,29],[34,41]].forEach(([a,b])=>{for(let x=a;x<=b;x++){P(x,21,A[0]);P(x,27,A[0]);}for(let y=21;y<=27;y++){P(a,y,A[0]);P(b,y,A[0]);}});
+   for(let x=30;x<=33;x++)P(x,23,A[1]);for(let x=19;x<=21;x++)P(x,23,A[0]);for(let x=42;x<=44;x++)P(x,23,A[0]);
+   P(23,22,GL);P(35,22,GL);}},
+ freckles:{layer:'face',draw(){[[24,29],[26,28],[28,29],[35,29],[37,28],[39,29],[30,27],[34,27]].forEach(([x,y])=>{if(isSkin(Gt(x,y)))P(x,y,S[2]);});}},
+ /* NEW: a pink flower tucked into the hair, viewer's left */
+ flowerInHair:{layer:'head',draw(){sprite(['.c.c..','ccbcc.','.byb..','ccbcc.','.c.c..'],12,8,{c:A[2],b:A[1],y:Y});P(17,11,A[1]);}}
+};
+
+/* ---------- base body + face ---------- */
+const bodyHW=y=>({47:8,48:12,49:16,50:19,51:21,52:23,53:24,54:25})[y]||(y>=55?26+Math.floor((y-55)/8):0);
+const inU=(x,y)=>{const d=x-31.5;return Math.abs(d)<7&&y<47+4*(1-(d/7)**2);};
+function drawBody(ch){
+ const sw=ch.top.style==='sweater', bz=ch.top.style==='blazer';
+ for(let y=47;y<=80;y++){const hw=bodyHW(y);for(let x=32-hw;x<=31+hw;x++){
+  if(inU(x,y)){P(x,y,y<=48?S[1]:(x>33?S[2]:S[3]));continue;}
+  let c=C[2];const R=31+hw-x,Lf=x-(32-hw);
+  if((Lf<=2&&y<58)||(y<=50&&x<31))c=C[3];
+  if(R<=3)c=C[1];
+  if(y>=58&&(x===13||x===50))c=C[1];
+  if(sw&&x%4===0&&y>53)c=Math.max(C[0],c-1);
+  if(inU(x,y-1)||inU(x-1,y)||inU(x+1,y))c=sw?C[3]:C[1];else if(sw&&inU(x,y-2))c=C[1];
+  if(bz&&y>=48){ /* NEW: blazer: open V with a blouse, lighter lapels, two buttons */
+   const d=Math.abs(x-31.5),vw=8-(y-47)*.5;
+   if(d<vw-1)c=x>33?V:W; else if(d<vw)c=C[0]; else if(d<vw+2.4&&y<67)c=x<31?C[3]:C[2];
+   if(x===31&&(y===67||y===73))c=C[0];
+  }
+  P(x,y,c);}}
+}
+function drawNeck(){for(let y=36;y<=48;y++)for(let x=27;x<=36;x++){let c=S[2];if(x>=35||y<=43)c=S[1];P(x,y,c);}}
+function drawEars(){
+ for(let y=24;y<=30;y++){P(18,y,S[3]);P(45,y,S[2]);}
+ for(let y=25;y<=29;y++){P(17,y,S[3]);P(46,y,S[2]);}
+ for(let y=26;y<=28;y++){P(18,y,S[2]);P(45,y,S[1]);}
+}
+function drawFace(ch){
+ const Tt=FACES[ch.face]||FACES.oval;
+ for(let y=12;y<=41;y++){const hw=Tt[y]!==undefined?Tt[y]:13;for(let x=32-hw;x<=31+hw;x++){
+  let c=S[3];const R=31+hw-x;
+  if(R<=2)c=S[2];if(R===0&&y>16)c=S[1];
+  if(y>=35&&R<=3)c=S[2];
+  if(y>=39)c=x<31?S[3]:S[2];
+  if(y===28&&x>=21&&x<=24)c=S[4];
+  P(x,y,c);}}
+ P(31,37,S[2]);P(32,37,S[2]);
+ [[32,27,S[2]],[32,28,S[2]],[31,28,S[4]],[33,29,S[2]],[30,30,S[2]],[31,30,S[1]],[32,30,S[1]],[33,30,S[2]]].forEach(a=>P(...a));
+}
+function drawBlush(level){
+ if(!level)return;
+ const rows=level===1?[[29,1]]:[[29,0],[30,1]];
+ rows.forEach(([y,checker])=>{[[22,25],[38,41]].forEach(([a,b])=>{for(let x=a;x<=b;x++){if(checker&&((x+y)&1))continue;if(isSkin(Gt(x,y)))P(x,y,BL);}});});
+}
+function drawEye(x0,rows,mirror,gaze){
+ sprite(rows,x0,22,{s:S[2],k:K,w:W,v:V},mirror);
+ const ix=x0+2+gaze[0],iy=24+gaze[1];
+ for(let a=0;a<2;a++)for(let b=0;b<2;b++){const X=ix+a,Yy=iy+b,cur=Gt(X,Yy);
+  if(cur===W||cur===V)P(X,Yy,(a===1&&b===0&&gaze[1]===0)?GL:(b===0?E[0]:E[1]));}
+}
+function compose(ch,m,blink,breath,gaze){
+ buf.fill(0);
+ const hair=HAIR[ch.hair.style],hd=m.headDy+breath,hx=m.headDx||0;
+ const det=l=>ch.details.forEach(d=>DETAILS[d]&&DETAILS[d].layer===l&&DETAILS[d].draw());
+ DY=hd;DX=hx;hair.back();
+ DY=breath;DX=0;drawBody(ch);drawNeck();
+ DY=hd;DX=hx;drawEars();drawFace(ch);drawBlush(m.blush);
+ const e=EYES[(blink&&m.eyes!=='happy')?'blink':m.eyes];
+ drawEye(23,side(e,'l'),false,gaze);drawEye(35,side(e,'r'),true,gaze);
+ const br=BROWS[m.brows],bl=side(br,'l'),brr=side(br,'r');
+ sprite(bl.rows,22,19+bl.dy,{b:H[1],B:H[0]},false);sprite(brr.rows,35,19+brr.dy,{b:H[1],B:H[0]},true);
+ sprite(MOUTHS[m.mouth],28,33,{d:L[0],l:L[1],h:L[2],m:M,t:T},false);
+ (m.extras||[]).forEach(x=>EXTRAS[x]&&EXTRAS[x]());
+ det('face');hair.front();det('head');
+ DY=breath;DX=0;det('body');
+ const src=buf.slice();
+ for(let y=1;y<SH;y++)for(let x=1;x<SW;x++){const i=y*SW+x,v=src[i];if(v!==S[3]&&v!==S[4])continue;
+   if(isHair(src[i-SW])||isHair(src[i-1]))buf[i]=S[2];}
+ const s2=buf.slice();
+ for(let y=0;y<SH;y++)for(let x=0;x<SW;x++){const i=y*SW+x,v=s2[i];if(!v)continue;
+   const t=y===0||!s2[i-SW],l=x===0||!s2[i-1],r=x===SW-1||!s2[i+1],b=y<SH-1&&!s2[i+SW];
+   if(t||l||r||b)buf[i]=OUT[v];}
+}
+
+/* ---------- palette ---------- */
+function hex(h){h=h.replace('#','');return[0,2,4].map(i=>parseInt(h.substr(i,2),16)/255);}
+function rgb2hsl([r,g,b]){const mx=Math.max(r,g,b),mn=Math.min(r,g,b);let h=0,s=0;const l=(mx+mn)/2;
+ if(mx!==mn){const d=mx-mn;s=l>.5?d/(2-mx-mn):d/(mx+mn);h=mx===r?(g-b)/d+(g<b?6:0):mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;}return[h,s,l];}
+function hsl2rgb([h,s,l]){h=((h%360)+360)%360;const c=(1-Math.abs(2*l-1))*s,x=c*(1-Math.abs((h/60)%2-1)),m=l-c/2;
+ const [r,g,b]=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];return[r+m,g+m,b+m];}
+function ramp(base,steps){const [h,s,l]=rgb2hsl(hex(base));return steps.map(([f,dh,ds])=>{
+ const nl=f<=1?l*f:l+(f-1)*Math.max(l,.25);return hsl2rgb([h+dh,Math.min(1,Math.max(0,s+ds)),Math.min(.97,Math.max(.03,nl))]);});}
+const PAL={};
+function palette(ch){
+ if(PAL[ch.name])return PAL[ch.name];
+ const pal=new Uint8Array(64*4);const set=(i,c)=>{pal[i*4]=c[0]*255;pal[i*4+1]=c[1]*255;pal[i*4+2]=c[2]*255;pal[i*4+3]=255;};
+ ramp(ch.skin,[[.5,-10,.08],[.72,-6,.05],[.87,-3,.02],[1,0,0],[1.12,5,-.04]]).forEach((c,k)=>set(S[k],c));
+ ramp(ch.hair.color,[[.45,-6,0],[.7,-3,0],[1,0,0],[1.3,3,-.02],[1.65,6,-.06]]).forEach((c,k)=>set(H[k],c));
+ ramp(ch.top.color,[[.5,-6,0],[.75,-3,0],[1,0,0],[1.25,4,-.05]]).forEach((c,k)=>set(C[k],c));
+ ramp(ch.eyes,[[.55,0,0],[1,0,0],[1.4,0,0]]).forEach((c,k)=>set(E[k],c));
+ ramp(ch.lips,[[.6,-4,0],[1,0,0],[1.2,4,0]]).forEach((c,k)=>set(L[k],c));
+ set(K,hex('#1a0f0c'));set(W,hex('#f3ede7'));set(V,hex('#cdbfb8'));set(M,hex('#4a1a1c'));set(T,hex('#f6f1e8'));
+ set(BL,hex(ch.blush));['#8a5a12','#d9a634','#f6dc84'].forEach((c,k)=>set(G[k],hex(c)));
+ ch.accent.forEach((c,k)=>set(A[k],hex(c)));set(GL,hex('#ffffff'));set(Y,hex('#f2b632'));set(DR,hex('#8fd3f0'));
+ return PAL[ch.name]=pal;
+}
+
+/* ---------- WebGL scenes (coffee + bookstore from the template, wedding is new) ---------- */
+const VS='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+const FS=`precision highp float;
+uniform sampler2D uIdx,uPal;uniform float uTime,uWarm,uScene;
+float h1(float n){return fract(sin(n*127.1)*43758.5453);}
+float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float bay2(vec2 a){a=floor(a);return fract(dot(a,vec2(.5,a.y*.75)));}
+float bay4(vec2 a){return bay2(.5*a)*.25+bay2(a);}
+float R(vec2 p,float x0,float y0,float x1,float y1){return step(x0,p.x)*step(p.x,x1)*step(y0,p.y)*step(p.y,y1);}
+vec3 leaf(vec3 c,vec2 p,vec2 o,float r){vec2 d=p-o;if(length(d)<=r){c=vec3(.28,.46,.29);if(d.x+d.y<-r*.6)c=vec3(.42,.62,.38);if(d.x+d.y>r*.7)c=vec3(.19,.33,.22);}return c;}
+vec3 pendant(vec3 c,vec2 p,float bd,float lx){
+ float dx=p.x-lx;float d=length(vec2(dx,(p.y-12.)*1.1));
+ if(bd<(1.-d/34.)*(.35+.65*uWarm)*.7)c=c*1.12+vec3(.04,.05,0.);
+ if(dx==0.&&p.y<7.)c=vec3(.12,.10,.09);
+ if(p.y>=7.&&p.y<=11.){float hw=1.+(p.y-7.);if(abs(dx)<=hw){c=vec3(.78,.96,.20);if(p.y==11.)c=vec3(.52,.68,.10);if(p.y==7.||(dx<=-hw+1.&&p.y<10.))c=vec3(.90,1.,.55);}}
+ if(p.y==12.&&abs(dx)<=1.)c=vec3(1.,.97,.80);
+ return c;}
+vec3 bulb(vec3 c,vec2 p,float bd,float lx){
+ float dx=p.x-lx;float d=length(vec2(dx,p.y-11.));
+ if(bd<(1.-d/30.)*(.4+.6*uWarm)*.75)c=c*1.15+vec3(.06,.04,0.);
+ if(dx==0.&&p.y<8.)c=vec3(.10,.09,.08);
+ if(p.y==8.&&abs(dx)<=1.)c=vec3(.25,.22,.18);
+ if(p.y>=9.&&p.y<=13.&&abs(dx)<=((p.y==9.||p.y==13.)?1.:2.)){c=vec3(1.,.80,.42);if(dx==0.&&p.y>=10.&&p.y<=12.)c=vec3(1.,.97,.80);}
+ return c;}
+vec3 coffee(vec2 p,float bd){
+ vec3 c=vec3(.40,.28,.20);
+ if(mod(p.x,16.)<1.)c=vec3(.35,.24,.17);
+ if(bd<(1.-p.y/26.)*.9)c*=.8;
+ if(R(p,10.,14.,50.,62.)>.5){c=vec3(.25,.17,.12);
+  if(R(p,12.,16.,48.,60.)>.5){float g=(p.y-16.)/44.;c=bd<g?vec3(.88,.74,.50):vec3(.96,.88,.66);
+   if(mod(p.x-12.+(p.y-16.)*.7,24.)<2.)c=vec3(1.,.96,.82);
+   if(p.x==30.||p.y==38.)c=vec3(.30,.21,.15);}}
+ if(R(p,8.,63.,52.,64.)>.5)c=p.y==63.?vec3(.62,.44,.30):vec3(.42,.29,.20);
+ if(R(p,126.,16.,170.,54.)>.5){c=vec3(.48,.32,.21);if(p.y==16.||p.x==126.)c=vec3(.60,.42,.28);
+  if(R(p,128.,18.,168.,52.)>.5){c=vec3(.13,.19,.16);if(h2(p)>.93)c=vec3(.17,.24,.20);
+   for(int i=0;i<5;i++){float ry=23.+float(i)*6.;float len=i==0?30.:14.+floor(h1(float(i)+3.)*16.);
+    if(p.y==ry&&p.x>=132.&&p.x<=132.+len)c=vec3(.84,.82,.74);
+    if(i>0&&p.y==ry&&p.x>=160.&&p.x<=161.)c=vec3(.78,.96,.20);}}}
+ if(p.y>=70.){c=vec3(.33,.21,.14);if(mod(p.x,22.)<1.)c=vec3(.26,.16,.11);if(p.y==70.)c=vec3(.66,.45,.29);if(p.y==71.)c=vec3(.50,.33,.21);}
+ if(R(p,136.,57.,166.,69.)>.5){c=vec3(.62,.65,.67);if(p.y<=58.)c=vec3(.80,.83,.85);if(p.x==136.)c=vec3(.78,.80,.82);if(p.y==63.)c=vec3(.33,.35,.37);
+  if(R(p,143.,64.,147.,67.)>.5||R(p,155.,64.,159.,67.)>.5)c=vec3(.18,.19,.20);}
+ if(R(p,140.,54.,143.,56.)>.5||R(p,148.,54.,151.,56.)>.5)c=vec3(.93,.90,.85);
+ c=leaf(c,p,vec2(18.,57.),4.5);c=leaf(c,p,vec2(24.,55.),4.5);c=leaf(c,p,vec2(21.,51.),4.);c=leaf(c,p,vec2(27.,59.),3.5);
+ if(R(p,16.,62.,26.,69.)>.5)c=p.x<19.?vec3(.74,.40,.27):vec3(.62,.32,.22);
+ if(R(p,15.,61.,27.,61.)>.5)c=vec3(.80,.47,.32);
+ c=pendant(c,p,bd,38.);c=pendant(c,p,bd,142.);
+ return c;}
+float glyph(float i){return i<.5?31183.:i<1.5?29263.:i<2.5?29847.:i<3.5?448.:i<4.5?5071.:29847.;}
+vec3 books(vec2 p,float bd){
+ vec3 c=vec3(.17,.12,.10);
+ if(bd<(1.-p.y/26.)*.9)c*=.8;
+ for(int r=0;r<3;r++){float fr=float(r);float bt=4.+fr*22.,bb=bt+20.,o=fr*13.;
+  if(p.y>bt&&p.y<bb){float id=floor((p.x+o)/3.);float hh=11.+floor(h1(id*1.7+fr*9.)*8.);
+   if(p.y>=bb-hh&&h1(id*5.3+fr)<.9){float k=h1(id*7.1+fr*3.);
+    vec3 b=k<.16?vec3(.58,.26,.20):k<.32?vec3(.20,.26,.42):k<.48?vec3(.74,.57,.22):k<.62?vec3(.24,.39,.28):k<.76?vec3(.82,.76,.62):k<.88?vec3(.40,.23,.33):vec3(.20,.40,.42);
+    if(mod(p.x+o,3.)>=2.)b*=.72;
+    if(p.y==bb-hh+3.&&h1(id*3.3)>.45)b=b*1.25+.05;
+    if(p.y==bb-hh)b*=1.1;
+    c=b;}}
+  if(p.y==bb)c=vec3(.62,.43,.28);if(p.y==bb+1.)c=vec3(.40,.27,.18);}
+ float m=mod(p.x,60.);if(m<2.)c=m<1.?vec3(.50,.34,.22):vec3(.36,.24,.16);
+ if(p.y>=72.){c=vec3(.24,.16,.12);if(p.y==72.)c=vec3(.58,.40,.26);if(p.y==73.)c=vec3(.42,.28,.18);if(mod(p.x,30.)<1.)c=vec3(.18,.12,.09);}
+ if(R(p,128.,17.,158.,25.)>.5){c=vec3(.12,.10,.09);if(p.y==17.||p.y==25.||p.x==128.||p.x==158.)c=vec3(.78,.96,.20);
+  float lx=p.x-132.,ry=p.y-19.;
+  if(lx>=0.&&lx<24.&&ry>=0.&&ry<5.){float cx=mod(lx,4.);if(cx<3.){float n=ry*3.+cx;
+   if(mod(floor(glyph(floor(lx/4.))/exp2(n)),2.)>.5)c=vec3(.90,.86,.74);}}}
+ if((p.x==134.||p.x==152.)&&p.y>=14.&&p.y<17.)c=vec3(.10,.09,.08);
+ c=bulb(c,p,bd,38.);c=bulb(c,p,bd,143.);
+ return c;}
+vec3 tier(vec3 c,vec2 p,float x0,float y0,float x1,float y1){
+ if(R(p,x0,y0,x1,y1)>.5){c=vec3(.97,.93,.86);if(p.x<=x0+1.)c=vec3(1.,.98,.93);if(p.x>=x1-2.)c=vec3(.86,.80,.74);
+  if(p.y==y0)c=vec3(1.,.99,.96);if(p.y==floor((y0+y1)*.5)&&mod(p.x,2.)<1.)c=vec3(.96,.65,.72);}
+ return c;}
+vec3 wedding(vec2 p,float bd){
+ float g=p.y/72.;
+ vec3 c=mix(vec3(.17,.13,.26),vec3(.36,.22,.34),g);
+ if(bd<fract(g*5.)*.6)c=mix(c,vec3(.30,.20,.33),.35);
+ float f=mod(p.x,14.);
+ if(p.y<72.){if(f<2.)c*=.8;else if(f>=9.&&f<11.)c*=1.1;}
+ float sw=3.+floor(abs(sin(p.x*.105))*4.);
+ if(p.y<=sw){c=vec3(.90,.84,.82);if(p.y==sw)c=vec3(.70,.60,.62);if(p.y<1.)c=vec3(.80,.74,.74);}
+ float wy=floor(11.+9.*sin(3.14159*p.x/180.));
+ if(p.y==wy)c=vec3(.10,.08,.11);
+ float bi=floor(p.x/12.);float bx=bi*12.+6.;float by=floor(11.+9.*sin(3.14159*bx/180.))+2.;
+ vec2 dd=p-vec2(bx,by);float dl=length(dd);
+ bool lime=mod(bi,3.)<.5;
+ if(bd<(1.-dl/10.)*(.35+.65*uWarm)*.8)c=c*1.12+(lime?vec3(.03,.05,0.):vec3(.06,.04,.01));
+ if(p.x==bx&&p.y==by-1.)c=vec3(.10,.08,.11);
+ if(abs(dd.x)<=1.&&abs(dd.y)<=1.&&abs(dd.x)+abs(dd.y)<2.){c=lime?vec3(.78,.96,.20):vec3(1.,.82,.46);if(dd.x==0.&&dd.y==0.)c=lime?vec3(.92,1.,.62):vec3(1.,.97,.82);}
+ if(p.y>=72.){float row=floor((p.y-72.)/4.);c=vec3(.40,.27,.20);if(mod(p.x+mod(row,2.)*7.,14.)<1.)c=vec3(.30,.20,.15);if(mod(p.y-72.,4.)<1.)c=vec3(.34,.23,.17);if(p.y==72.)c=vec3(.58,.41,.30);}
+ if(R(p,124.,57.,179.,71.)>.5){c=vec3(.93,.91,.89);if(mod(p.x-124.,9.)<1.&&p.y>59.)c=vec3(.80,.77,.76);if(p.y==57.)c=vec3(1.,.99,.97);if(p.y==71.)c=vec3(.64,.60,.60);}
+ if(R(p,146.,57.,153.,66.)>.5)c=p.y==66.?vec3(.52,.68,.10):vec3(.78,.96,.20);
+ c=tier(c,p,139.,48.,159.,56.);c=tier(c,p,143.,41.,155.,47.);c=tier(c,p,146.,35.,152.,40.);
+ if(R(p,148.,32.,150.,34.)>.5)c=vec3(.96,.65,.72);
+ if(R(p,127.,56.,136.,56.)>.5)c=vec3(.80,.83,.86);
+ if(R(p,129.,53.,134.,55.)>.5){c=vec3(.96,.88,.66);if(p.y==55.)c=vec3(.66,.46,.28);if(p.y==53.)c=vec3(.84,.30,.36);}
+ if(R(p,4.,61.,36.,71.)>.5){c=vec3(.93,.91,.89);if(mod(p.x-4.,7.)<1.&&p.y>62.)c=vec3(.80,.77,.76);if(p.y==61.)c=vec3(1.,.99,.97);if(p.y==71.)c=vec3(.64,.60,.60);}
+ if(R(p,18.,54.,22.,60.)>.5)c=p.x==18.?vec3(.80,.88,.92):vec3(.58,.68,.74);
+ c=leaf(c,p,vec2(15.,52.),3.5);c=leaf(c,p,vec2(25.,51.),3.5);
+ vec2 fl=p-vec2(20.,48.);if(length(fl)<=4.){c=vec3(.95,.62,.72);if(fl.x+fl.y<-2.)c=vec3(1.,.80,.86);if(fl.x+fl.y>3.)c=vec3(.78,.42,.55);}
+ if(length(p-vec2(14.,46.))<=2.5||length(p-vec2(26.,46.))<=2.5)c=vec3(.98,.95,.90);
+ return c;}
+void main(){
+ vec2 f=floor(gl_FragCoord.xy);vec2 p=vec2(f.x,99.-f.y);float bd=bay4(p);
+ vec3 c=uScene<.5?coffee(p,bd):uScene<1.5?books(p,bd):wedding(p,bd);
+ c*=.9;
+ float v=length((p-vec2(90.,50.))/vec2(110.,75.));if(bd<(v-.72)*2.2)c*=.85;
+ float idx=floor(texture2D(uIdx,(p+.5)/vec2(180.,100.)).r*255.+.5);
+ if(idx>.5)c=texture2D(uPal,vec2((idx+.5)/64.,.5)).rgb;
+ c*=mix(vec3(.88,.93,1.04),vec3(1.06,1.,.90),uWarm);
+ gl_FragColor=vec4(c,1.);
+}`;
+const SCENE_ID={coffee:0,bookstore:1,wedding:2};
+const FALLBACK_BG={coffee:[90,61,44],bookstore:[43,30,24],wedding:[58,38,64]};
+
+/* source canvas: WebGL if possible, else a flat-background 2D fallback */
+const src=document.createElement('canvas');src.width=SW;src.height=SH;
+let gl=null,U={},idxTex,palTex,fb2d=null,fbImg=null,lastPal=null;
+try{
+ gl=src.getContext('webgl',{preserveDrawingBuffer:true,antialias:false});
+ if(gl){
+  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o;};
+  const prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);
+  if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(prog));
+  gl.useProgram(prog);
+  const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  const al=gl.getAttribLocation(prog,'p');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
+  ['uIdx','uPal','uTime','uWarm','uScene'].forEach(n=>U[n]=gl.getUniformLocation(prog,n));
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+  const mk=unit=>{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t;};
+  idxTex=mk(0);palTex=mk(1);gl.uniform1i(U.uIdx,0);gl.uniform1i(U.uPal,1);gl.viewport(0,0,SW,SH);
+ }
+}catch(e){console.warn('WebGL unavailable, using 2D fallback:',e.message);gl=null;}
+let out=src;
+if(!gl){out=document.createElement('canvas');out.width=SW;out.height=SH;fb2d=out.getContext('2d');fbImg=fb2d.createImageData(SW,SH);}
+
+function draw(ch,warm,t){
+ const pal=palette(ch);
+ if(gl){
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,idxTex);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,SW,SH,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,buf);
+  if(lastPal!==pal){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,palTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,64,1,0,gl.RGBA,gl.UNSIGNED_BYTE,pal);lastPal=pal;}
+  gl.uniform1f(U.uTime,t||0);gl.uniform1f(U.uWarm,warm);gl.uniform1f(U.uScene,SCENE_ID[ch.scene]||0);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+ }else{
+  const bg=FALLBACK_BG[ch.scene]||[30,30,36],d=fbImg.data;
+  for(let i=0;i<SW*SH;i++){const v=buf[i],o=i*4;if(v){d[o]=pal[v*4];d[o+1]=pal[v*4+1];d[o+2]=pal[v*4+2];}else{d[o]=bg[0];d[o+1]=bg[1];d[o+2]=bg[2];}d[o+3]=255;}
+  fb2d.putImageData(fbImg,0,0);
+ }
+}
+function blit(target,sx=0,sy=0,sw=SW,sh=SH){
+ const ctx=target.getContext('2d');ctx.imageSmoothingEnabled=false;
+ ctx.drawImage(out,sx,sy,sw,sh,0,0,target.width,target.height);
+}
+
+/* ---------- live state: mood + reaction layer ---------- */
+let anim=1,live=null,ch=CHARACTERS.maya,moodI=1,warm=MOODS[1].warm;
+let reaction=null,reactUntil=0,pendingMood=null,forceBlink=0;
+if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)anim=0;
+const nowS=()=>performance.now()/1000;
+function moodFor(c,mi,rx){
+ const m=Object.assign({},MOODS[mi],(c.moodOverrides||{})[mi]||{});
+ if(rx){Object.assign(m,REACTIONS[rx],(c.reactionOverrides||{})[rx]||{});
+  m.warm=Math.max(0,Math.min(1,MOODS[mi].warm+(m.warmShift||0)));}
+ return m;
+}
+function setMood(i){if(i===moodI)return;moodI=i;forceBlink=1;}
+function react(name,opts={}){
+ if(!name||!REACTIONS[name]){if(opts.thenMood!=null)setMood(opts.thenMood);return;}
+ reaction=name;forceBlink=1;pendingMood=opts.thenMood!=null?opts.thenMood:null;
+ const hold=opts.hold!=null?opts.hold:REACTIONS[name].hold;
+ reactUntil=nowS()+hold;
+}
+function endReaction(thenMood){
+ if(thenMood!=null)pendingMood=thenMood;
+ if(!reaction){if(pendingMood!=null)setMood(pendingMood);pendingMood=null;return;}
+ reaction=null;forceBlink=1;
+ if(pendingMood!=null&&pendingMood!==moodI)moodI=pendingMood;
+ pendingMood=null;
+}
+
+let last=performance.now(),t=0,nextBlink=2,blinkEnd=-1,jit=0,nextJit=3,jitEnd=0;
+function frame(now){
+ requestAnimationFrame(frame);
+ const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(!live)return;
+ if(anim)t+=dt;
+ if(reaction&&now/1000>reactUntil)endReaction();
+ const m=moodFor(ch,moodI,reaction);
+ if(forceBlink){blinkEnd=t+.12;forceBlink=0;if(!anim)blinkEnd=-1;}
+ if(anim&&t>nextBlink){blinkEnd=t+.13;nextBlink=t+2.4+Math.random()*3.4;}
+ const blink=t<blinkEnd;
+ if(anim&&t>nextJit){jit=Math.random()<.5?(Math.random()<.5?-1:1):0;jitEnd=t+.7+Math.random()*1.2;nextJit=t+2+Math.random()*3;}
+ if(t>jitEnd)jit=0;
+ const open=!reaction&&(m.eyes==='open'||m.eyes==='warm');
+ const gaze=[Math.max(-1,Math.min(1,m.gaze[0]+(open&&anim?jit:0))),m.gaze[1]];
+ const breath=anim&&Math.sin(t*1.7)<-.35?1:0;
+ compose(ch,m,blink,breath,gaze);
+ warm+=(m.warm-warm)*(anim?Math.min(1,dt*3):1);
+ draw(ch,warm,t);
+ blit(live);
+}
+requestAnimationFrame(frame);
+
+return {
+ CHARACTERS,REACTIONS,REACT_BY_TAG,MOODS,SW,SH,webgl:!!gl,
+ reactionForChoice:c=>c.react||REACT_BY_TAG[c.tag]||null,
+ /* start (or re-target) the live animated render */
+ live(target,charId,mood){
+  if(charId&&CHARACTERS[charId]!==ch){ch=CHARACTERS[charId];reaction=null;pendingMood=null;}
+  if(mood!=null){moodI=mood;warm=MOODS[mood].warm;reaction=null;}
+  live=target;
+ },
+ stop(){live=null;reaction=null;pendingMood=null;},
+ setMood,react,endReaction,
+ get mood(){return moodI;},
+ /* one still frame (no blink, no breathing) copied into a target, optionally cropped */
+ snapshot(charId,mood,target,crop){
+  const c=CHARACTERS[charId],m=moodFor(c,mood,null);
+  compose(c,m,false,0,m.gaze);draw(c,m.warm,0);
+  if(crop)blit(target,crop[0],crop[1],crop[2],crop[3]);else blit(target);
+ }
+};
+})();
+window.RTR=RTR;
+</script>
+<!-- @end src/renderer.js -->
+<!-- @inline src/engine.js -->
+<script>
+/* Cold Approach rules engine.
+   Pure functions over plain data: every function takes a scenario (data/<name>.json)
+   and a run state, and returns a new state. Nothing here touches the DOM, timers or
+   randomness, so the same code runs in the browser, in node tests and in the balance tool.
+   Timing logic follows tools/check.py (the reference); test/engine.test.js checks every
+   Maya route against it. */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.CAEngine = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  const STYLES = ["safe", "curious", "playful", "bold"];
+  const TAGS = ["good", "ok", "miss", "creep"];
+  const REACT_BY_TAG = { creep: "cringe", miss: "confused", good: "amused", ok: null };
+
+  /* endings and score bands (HANDOFF "Endings and score", tunable) */
+  const BANDS = {
+    number: [80, 100], cleanExit: [80, 100], insta: [65, 85], instaBackup: [55, 75],
+    missed: [45, 65], bowedOut: [45, 60], leftEarly: [35, 50], politeNo: [15, 40],
+    secondNo: [5, 25], screenshotted: [0, 15]
+  };
+  const ENDING_NAMES = {
+    number: "Got the number", cleanExit: "Clean exit", insta: "Swapped Instagrams",
+    instaBackup: "Instagram backup", missed: "Missed window", bowedOut: "Bowed out",
+    leftEarly: "Left early", politeNo: "Polite no", secondNo: "Second no", screenshotted: "Screenshotted"
+  };
+  const TEMPS = ["Ice Cold", "Cool", "Warm", "Hot"];
+  const MOODS = ["closed", "neutral", "warm", "happy"];
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  /* mood buckets share the temperature cutoffs: <35 closed, 35+ neutral, 50+ warm, 65+ happy */
+  const bucket = i => (i >= 65 ? 3 : i >= 50 ? 2 : i >= 35 ? 1 : 0);
+  const win = sc => {
+    const w = sc.profile.window;
+    return { min: w.min, length: w.length, reopens: !!w.reopens, maxOpenBeats: w.maxOpenBeats == null ? Infinity : w.maxOpenBeats };
+  };
+
+  /* ---------------- run state ---------------- */
+  /* Hidden values live here and are never shown to the player as numbers. */
+  function newRun(sc) {
+    return {
+      phase: "play",          // play → (backup) → over
+      interest: sc.start,
+      beatsPlayed: 0,
+      lastSpark: null,        // 0-based beat index of the latest spark (check.py: spk)
+      safeStreak: 0,
+      creep: 0, good: 0, miss: 0,
+      tags: [],               // memory tags set by `sets`
+      opened: null,           // beat the window first opened (check.py: opened)
+      expired: null,          // beat the window closed (check.py: expired)
+      open: false,            // window open right now
+      closingSeen: false,     // she has shown a closing signal (Clean exit rule)
+      shown: [],              // openers shown, per beat
+      picks: [],
+      asks: [],               // decisions in The Moment / head out, in order
+      result: null
+    };
+  }
+
+  /* ---------------- choices ---------------- */
+  /* a callback: `alt` replaces its choice when its tag is set, keeping fields it doesn't override */
+  function effective(c, tags) {
+    if (c.alt && tags.includes(c.alt.needs)) {
+      const { alt, ...base } = c;
+      const { needs, ...over } = alt;
+      return { ...base, ...over, callback: true };
+    }
+    return c;
+  }
+  /* the 3–4 options for beat k, with callbacks applied (not shuffled: the UI shuffles) */
+  function choicesFor(sc, s, k = s.beatsPlayed) {
+    return sc.beats[k].choices.map(c => effective(c, s.tags));
+  }
+
+  /* what a choice does in the current state: delta, tag, her line, body language, reason */
+  function resolve(sc, s, choice) {
+    const c = effective(choice, s.tags), P = sc.profile;
+    let d, tag, r, cc, why, branch = null;
+    if (c.dIf) {                                   // state-dependent choice
+      const hi = s.interest >= c.dIf.min;
+      branch = hi ? "hi" : "lo";
+      d = hi ? c.dIf.hi : c.dIf.lo; tag = hi ? "good" : "miss";
+      r = hi ? c.rHi : c.rLo; cc = hi ? c.cHi : c.cLo; why = hi ? c.whyHi : c.whyLo;
+    } else { d = c.d; tag = c.tag; r = c.r; cc = c.c; why = c.why; }
+    const raw = d;
+    const safeStreak = c.style === "safe" ? s.safeStreak + 1 : 0;
+    if (d > 0) {                                   // personality multiplier, then staleness, positive deltas only
+      d = Math.floor(d * P.styleMult[c.style]);
+      if (safeStreak) {
+        const st = P.staleness, e = st[Math.min(safeStreak, st.length) - 1];
+        d = e === "full" ? d : e === "half" ? Math.floor(d / 2) : e === "zero" ? 0 : e;
+      }
+    }
+    return { c, d, raw, tag, r, cc, why, branch, safeStreak,
+             spark: !!c.spark && tag === "good", react: c.react || REACT_BY_TAG[tag] || null };
+  }
+
+  /* play a choice on the current beat */
+  function choose(sc, s, choice) {
+    if (s.phase !== "play") throw new Error("not in play");
+    if (s.beatsPlayed >= sc.beats.length) throw new Error("no beats left");
+    const k = s.beatsPlayed, W = win(sc), res = resolve(sc, s, choice), c = res.c;
+    const interest = clamp(s.interest + res.d, 0, 100);
+    /* a spark after the window has expired doesn't count (check.py) */
+    const lastSpark = res.spark && s.expired === null ? k : s.lastSpark;
+    const creep = s.creep + (res.tag === "creep" ? 1 : 0);
+    const tags = c.sets && !s.tags.includes(c.sets) ? [...s.tags, c.sets] : s.tags;
+    const open = interest >= W.min && lastSpark !== null && k - lastSpark < W.length && !creep &&
+                 (s.opened === null || k - s.opened < W.maxOpenBeats) && (s.expired === null || W.reopens);
+    let expired = s.expired, opened = s.opened, windowEvent = null;
+    if (opened !== null && !open && expired === null) { expired = k; windowEvent = "closed"; }
+    if (open && opened === null) { opened = k; windowEvent = "opened"; }
+    return {
+      ...s, interest, lastSpark, creep, tags, open, opened, expired,
+      safeStreak: res.safeStreak, beatsPlayed: k + 1,
+      good: s.good + (res.tag === "good"), miss: s.miss + (res.tag === "miss"),
+      picks: [...s.picks, {
+        beat: k, id: c.id, t: c.t, act: !!c.act, style: c.style, callback: !!c.callback, sets: c.sets || null,
+        tag: res.tag, branch: res.branch, d: res.d, r: res.r, c: res.cc, why: res.why, react: res.react,
+        spark: res.spark, before: s.interest, after: interest,
+        moodBefore: bucket(s.interest), moodAfter: bucket(interest), windowEvent
+      }]
+    };
+  }
+
+  /* ---------------- openers and signals ---------------- */
+  /* Stage directions ("She puts one earbud in.") render as narration, speech as her bubble. */
+  const isStage = t => /^(She|Her)\b/.test(t) || /^\(.*\)$/.test(t);
+  /* The opener for beat k, given the state after the beats before it.
+     Priority: closing signal > open signal > mood opener. A signal shows once, on the
+     first beat after the window closes or opens; after that she goes back to mood openers
+     (decided Dec 3, so "Anyway…" doesn't open every remaining beat). */
+  function opener(sc, s, k = s.beatsPlayed) {
+    const b = sc.beats[k], sig = sc.signals || {};
+    let kind, text;
+    if (s.expired !== null && s.expired === k - 1 && sig.closing) { kind = "closing"; text = sig.closing; }
+    else if (s.open && s.opened === k - 1 && sig.open) { kind = "open"; text = sig.open; }
+    else {
+      const m = bucket(s.interest), o = b.openers || {};
+      kind = m >= 2 ? "warm" : m === 1 ? "neutral" : "closed";
+      text = o[kind];
+      if (text == null) { kind = "neutral"; text = o.neutral; }
+    }
+    return text == null ? null : { kind, text, stage: isStage(text) };
+  }
+  /* show beat k: records the opener; a closing signal, or a closed opener on beats 5–6, counts as a closing signal */
+  function present(sc, s, k = s.beatsPlayed) {
+    if (s.shown[k] !== undefined) return s;
+    const o = opener(sc, s, k);
+    const closing = !!o && (o.kind === "closing" || (o.kind === "closed" && k >= 4));
+    const shown = s.shown.slice(); shown[k] = o;
+    return { ...s, shown, closingSeen: s.closingSeen || closing };
+  }
+
+  /* ---------------- timing ---------------- */
+  /* timing class for a decision now (HANDOFF "Asking and leaving"), checked in order */
+  function timingClass(sc, s) {
+    const W = win(sc);
+    if (s.creep) return "off";
+    if (s.open) return "open";
+    if (s.interest >= W.min - 8 && (s.lastSpark === null || s.expired === s.beatsPlayed - 1)) return "close";
+    return "off";
+  }
+  const canDecide = (sc, s) => s.phase === "play" && s.beatsPlayed >= 1;
+  const mustDecide = (sc, s) => s.phase === "play" && s.beatsPlayed >= sc.beats.length;
+
+  /* ---------------- decisions ---------------- */
+  const hadSpark = s => s.lastSpark !== null;
+  /* ask: "number" | "insta" | "blunt". A close-call number no goes to the backup choice. */
+  function ask(sc, s, kind) {
+    if (s.phase !== "play" || !s.beatsPlayed) throw new Error("can't ask now");
+    if (!["number", "insta", "blunt"].includes(kind)) throw new Error("unknown ask " + kind);
+    const P = sc.profile, timing = timingClass(sc, s);
+    const step = { kind, timing, beat: s.beatsPlayed };
+    let ending = null, yes = false;
+    if (kind === "number") {
+      if (timing === "open") { ending = "number"; yes = true; }
+      else if (timing === "close") {
+        /* the clue: a regretful smile when a backup would work, a step back when it won't */
+        const firstNo = s.interest >= P.instaMin && hadSpark(s) ? "warm" : "cool";
+        return { ...s, phase: "backup", firstNo, asks: [...s.asks, { ...step, yes: false, line: "numberCloseNo" }] };
+      } else ending = "politeNo";
+    } else if (kind === "insta") {
+      yes = timing === "open" ? s.interest >= P.instaMin
+          : timing === "close" ? s.interest >= P.instaMin && hadSpark(s) : false;
+      ending = yes ? "insta" : "politeNo";
+    } else {
+      yes = timing === "open" && s.interest >= P.bluntMin;
+      ending = yes ? "number" : "politeNo";
+    }
+    const line = { number: { number: "number", insta: "instaYes", blunt: "bluntYes" }, insta: { insta: "instaYes" },
+                   politeNo: { number: "politeNo", insta: "instaNo", blunt: "bluntNo" } }[ending][kind];
+    return finish(sc, { ...s, asks: [...s.asks, { ...step, yes, line }] }, ending);
+  }
+  /* after a close-call no: "insta" (Instagram instead?) or "bow" (bow out) */
+  function backup(sc, s, choice) {
+    if (s.phase !== "backup") throw new Error("no backup offered");
+    const step = { kind: choice === "insta" ? "instaBackup" : "bow", timing: null, beat: s.beatsPlayed };
+    if (choice === "bow") return finish(sc, { ...s, asks: [...s.asks, { ...step, yes: null, line: "bowedOut" }] }, "bowedOut");
+    if (choice !== "insta") throw new Error("unknown backup " + choice);
+    const yes = s.interest >= sc.profile.instaMin && hadSpark(s);
+    return finish(sc, { ...s, asks: [...s.asks, { ...step, yes, line: yes ? "instaYes" : "instaNo" }] }, yes ? "instaBackup" : "secondNo");
+  }
+  /* head out (from the Ask now / Head out row, or the head-out card in The Moment) */
+  function headOut(sc, s) {
+    if (s.phase !== "play" || !s.beatsPlayed) throw new Error("can't head out now");
+    const timing = timingClass(sc, s);
+    /* a creep pick turns a later clean exit into left early (decided Dec 3) */
+    const ending = s.open ? "missed"
+      : !s.creep && (s.beatsPlayed >= 3 || s.expired !== null || s.closingSeen) ? "cleanExit" : "leftEarly";
+    return finish(sc, { ...s, asks: [...s.asks, { kind: "exit", timing, beat: s.beatsPlayed, yes: null, line: ending }] }, ending);
+  }
+
+  /* ---------------- score and temperature ---------------- */
+  /* floor + clamp(round(range/2) + 5×good − 5×miss − 12×creep, 0, range); the ask itself doesn't count */
+  function score(ending, s) {
+    const [floor, top] = BANDS[ending], range = top - floor;
+    return floor + clamp(Math.round(range / 2) + 5 * s.good - 5 * s.miss - 12 * s.creep, 0, range);
+  }
+  /* below 35 Ice Cold, 35+ Cool, 50+ Warm, 65+ Hot; polite no caps at Cool; second no / Screenshotted are Ice Cold */
+  function temperature(ending, interest) {
+    if (ending === "secondNo" || ending === "screenshotted") return 0;
+    const t = bucket(interest);
+    return ending === "politeNo" ? Math.min(t, 1) : t;
+  }
+  function finish(sc, s, ending) {
+    if (s.creep >= 2) ending = "screenshotted";       // overrides everything
+    const t = temperature(ending, s.interest);
+    const last = s.asks[s.asks.length - 1];
+    return { ...s, phase: "over", result: {
+      ending, name: ENDING_NAMES[ending], score: score(ending, s), band: BANDS[ending],
+      temperature: t, temperatureName: TEMPS[t],
+      line: ending === "screenshotted" ? "screenshotted" : last.line,
+      chat: ending === "screenshotted" ? "screenshotted" : CHAT_FOR[last.line] || ending
+    } };
+  }
+  /* which ending's group chat goes with her final line */
+  const CHAT_FOR = { number: "number", bluntYes: "bluntYes", instaYes: "instaYes", instaNo: "instaNo",
+                     politeNo: "politeNo", bluntNo: "bluntNo", cleanExit: "cleanExit", missed: "missed",
+                     leftEarly: "leftEarly", bowedOut: "bowedOut" };
+
+  /* ---------------- scripted text for an ending ---------------- */
+  /* her line for an ending key (e.g. "number", "numberCloseNo") */
+  function endingLine(sc, key) { const e = sc.endings[key]; return e ? e[0] : null; }
+  /* scripted group chat as [{from: "me" | friend, text}], following "use:<key>" */
+  function groupChat(sc, key) {
+    let e = sc.endings[key], hops = 0;
+    while (e && typeof e[1] === "string" && e[1].startsWith("use:") && hops++ < 5) e = sc.endings[e[1].slice(4)];
+    const lines = e && Array.isArray(e[1]) ? e[1] : [];
+    return lines.map(l => {
+      const i = l.indexOf(":"), who = l.slice(0, i).trim(), text = l.slice(i + 1).trim();
+      return { from: who === sc.char.name ? "me" : who, text };
+    });
+  }
+  /* the result's chat with the first-ask Instagram no handled (her line is instaNo, the chat is a polite no) */
+  function resultChat(sc, s) {
+    const r = s.result, last = s.asks[s.asks.length - 1];
+    if (r.ending === "politeNo" && last.kind === "insta") return groupChat(sc, "politeNo");
+    return groupChat(sc, r.chat);
+  }
+
+  /* ---------------- Results: "How you read her" ---------------- */
+  /* relative tag per pick, never a number */
+  const pickTag = p => (p.after > p.before ? "Hotter" : p.after < p.before ? "Cooler" : "Holding");
+  /* where the window opened and closed, and how the decision landed against it */
+  function timingStory(sc, s) {
+    const first = s.asks[0], at = first.beat - 1;   // 0-based index of the last beat played before deciding
+    const openedAfter = s.opened === null ? null : s.picks[s.opened];
+    const closedAfter = s.expired === null ? null : s.picks[s.expired];
+    const lastOpen = s.expired === null ? (s.opened === null ? null : at) : s.expired - 1;
+    let kind;
+    if (s.picks.some(p => p.tag === "creep")) kind = "creep";
+    else if (first.timing === "open") kind = "inWindow";
+    else if (s.opened !== null) kind = "late";
+    else if (first.timing === "close") kind = "early";
+    else kind = "neverWarm";
+    return { kind, openedAfter, closedAfter, beatsLate: kind === "late" ? at - lastOpen : 0,
+             leaving: first.kind === "exit" };
+  }
+
+  /* ---------------- validation (for new characters) ---------------- */
+  function validate(sc) {
+    const errs = [], P = sc.profile || {};
+    if (typeof sc.start !== "number") errs.push("start");
+    STYLES.forEach(st => { if (typeof (P.styleMult || {})[st] !== "number") errs.push("profile.styleMult." + st); });
+    if (!Array.isArray(P.staleness) || !P.staleness.length) errs.push("profile.staleness");
+    else P.staleness.forEach((e, i) => { if (!(e === "full" || e === "half" || e === "zero" || typeof e === "number")) errs.push("profile.staleness[" + i + "]"); });
+    const w = P.window || {};
+    ["min", "length"].forEach(k => { if (typeof w[k] !== "number") errs.push("profile.window." + k); });
+    ["instaMin", "bluntMin", "boldMin"].forEach(k => { if (typeof P[k] !== "number") errs.push("profile." + k); });
+    if (!Array.isArray(sc.beats) || sc.beats.length < 1 || sc.beats.length > 6) errs.push("beats: 1–6");
+    const allSets = new Set();
+    (sc.beats || []).forEach(b => b.choices.forEach(c => c.sets && allSets.add(c.sets)));
+    (sc.beats || []).forEach((b, bi) => {
+      const at0 = "beat " + (bi + 1) + " (" + b.id + ")";
+      if (!b.openers || typeof b.openers.neutral !== "string") errs.push(at0 + ": needs a neutral opener");
+      if (b.choices.length < 3 || b.choices.length > 4) errs.push(at0 + ": 3–4 choices");
+      if (b.choices.filter(c => c.dIf).length > 1) errs.push(at0 + ": at most one state-dependent choice");
+      b.choices.forEach(c => {
+        const at = at0 + " · " + (c.id || c.t);
+        if (!STYLES.includes(c.style)) errs.push(at + ": style");
+        if (typeof c.t !== "string") errs.push(at + ": t");
+        if (c.dIf) {
+          ["min", "hi", "lo"].forEach(k => { if (typeof c.dIf[k] !== "number") errs.push(at + ": dIf." + k); });
+          ["rHi", "rLo", "cHi", "cLo", "whyHi", "whyLo"].forEach(k => { if (typeof c[k] !== "string") errs.push(at + ": " + k); });
+          if (c.style === "bold" && c.dIf.min < P.boldMin) errs.push(at + ": bold dIf.min below boldMin");
+        } else {
+          if (typeof c.d !== "number") errs.push(at + ": d");
+          if (!TAGS.includes(c.tag)) errs.push(at + ": tag");
+          ["r", "c", "why"].forEach(k => { if (typeof c[k] !== "string") errs.push(at + ": " + k); });
+          if (c.style === "bold" && c.tag === "good") errs.push(at + ": a good bold line needs dIf (boldMin)");
+        }
+        if (c.spark && !c.dIf && c.tag !== "good") errs.push(at + ": spark on a non-good line never fires");
+        if (c.alt && !allSets.has(c.alt.needs)) errs.push(at + ": alt needs a tag nothing sets");
+      });
+    });
+    ["number", "numberCloseNo", "instaYes", "instaNo", "politeNo", "bluntYes", "bluntNo", "cleanExit",
+     "missed", "leftEarly", "bowedOut", "screenshotted"].forEach(k => { if (!(sc.endings || {})[k]) errs.push("endings." + k); });
+    return errs;
+  }
+
+  return { STYLES, TAGS, MOODS, BANDS, ENDING_NAMES, TEMPS, REACT_BY_TAG, bucket,
+           newRun, choicesFor, resolve, choose, opener, present, isStage, timingClass, canDecide, mustDecide,
+           ask, backup, headOut, score, temperature, endingLine, groupChat, resultChat, pickTag, timingStory, validate };
+});
+</script>
+<!-- @end src/engine.js -->
+<!-- @inline src/voice.js -->
+<script>
+/* =====================================================================
+   VOICE: the one place AI re-voicing plugs in (not built yet).
+   The UI always asks Voice for text and always passes the scripted text
+   along. Today both calls return the scripted text unchanged.
+
+   To add AI later (HANDOFF "AI layer"):
+   - set Voice.available / Voice.enabled once `claude.use("sample")` (or a
+     server route) is reachable;
+   - reaction(): re-voice {r, c} keeping the same meaning and warmth;
+   - groupChat(): write 4–6 messages from the run's transcript and ending.
+   The UI wraps both in withFallback() with the CLAUDE.md timeouts (8s per
+   reaction, 12s for the group chat), so a slow, failing or rule-breaking
+   reply falls back to the scripted text. Scoring never goes through here.
+   ===================================================================== */
+const Voice = {
+  available: false,
+  enabled: false,
+  /* ctx: {scenario, state, choice, transcript}; scripted: {r, c} */
+  async reaction(ctx, scripted) { return scripted; },
+  /* ctx: {scenario, state, result, transcript}; scripted: [{from, text}] */
+  async groupChat(ctx, scripted) { return scripted; }
+};
+const VOICE_TIMEOUT = { reaction: 8000, groupChat: 12000 };
+/* resolve to the AI text, or to the scripted text on error, bad shape or timeout */
+function withFallback(promise, ms, scripted, isValid) {
+  const timeout = new Promise(res => setTimeout(() => res(scripted), ms));
+  const safe = Promise.resolve(promise).then(v => (isValid(v) ? v : scripted), () => scripted);
+  return Promise.race([safe, timeout]);
+}
+window.Voice = Voice; window.withFallback = withFallback; window.VOICE_TIMEOUT = VOICE_TIMEOUT;
+</script>
+<!-- @end src/voice.js -->
+<!-- @inline data/maya.json -->
+<script type="application/json" data-scenario>
+{
+ "id": "coffee",
+ "title": "The Line at Grindhouse",
+ "start": 40,
+ "profile": {
+  "styleMult": {
+   "safe": 1.0,
+   "curious": 1.0,
+   "playful": 1.25,
+   "bold": 1.25
+  },
+  "boldMin": 50,
+  "staleness": [
+   "full",
+   "half",
+   -4
+  ],
+  "window": {
+   "min": 55,
+   "length": 2,
+   "reopens": false,
+   "maxOpenBeats": 3
+  },
+  "instaMin": 50,
+  "bluntMin": 70
+ },
+ "signals": {
+  "open": "So are you always this useful before nine?",
+  "closing": "Anyway…"
+ },
+ "beats": [
+  {
+   "id": "menu",
+   "narr": "The menu board has renamed every drink.",
+   "openers": {
+    "neutral": "Okay, what is a “Cloud Velvet Moment”?"
+   },
+   "choices": [
+    {
+     "id": "therapy",
+     "t": "I think it's a latte that went to therapy.",
+     "style": "playful",
+     "d": 10,
+     "tag": "good",
+     "r": "Ha! It's definitely been through something.",
+     "c": "snorts, turns halfway toward you",
+     "why": "Riffing on what's in front of you is an easy opener.",
+     "spark": true,
+     "sets": "therapy_joke"
+    },
+    {
+     "id": "guess",
+     "t": "I've been too scared to ask. I just point.",
+     "style": "safe",
+     "d": 6,
+     "tag": "good",
+     "r": "Smart. Plausible deniability.",
+     "c": "small smile, still reading",
+     "why": "Friendly and low pressure."
+    },
+    {
+     "id": "recommend",
+     "t": "Skip it. Get the oat latte, trust me.",
+     "style": "bold",
+     "dIf": {
+      "min": 50,
+      "hi": 8,
+      "lo": -5
+     },
+     "rHi": "Bossy. Fine, I'll risk it.",
+     "cHi": "raises an eyebrow, amused",
+     "rLo": "I'll… read the board.",
+     "cLo": "polite, looks away",
+     "whyHi": "Confident works once there's goodwill.",
+     "whyLo": "Telling a stranger what to order is a lot."
+    },
+    {
+     "id": "pretty",
+     "t": "You're way more interesting than the menu.",
+     "style": "bold",
+     "d": -12,
+     "tag": "creep",
+     "r": "…Okay.",
+     "c": "turns back to the board",
+     "why": "A come-on before hello puts her on the spot.",
+     "sets": "came_on"
+    }
+   ]
+  },
+  {
+   "id": "line",
+   "narr": "The line hasn't moved. She checks the time.",
+   "openers": {
+    "warm": "Update: I have a client call in twenty minutes, and you're my only entertainment.",
+    "neutral": "I have a client call in twenty minutes and this line is personally attacking me.",
+    "closed": "Great. Client call in twenty."
+   },
+   "choices": [
+    {
+     "id": "ahead",
+     "t": "Go ahead of me. I'm in no rush.",
+     "style": "safe",
+     "d": 9,
+     "tag": "good",
+     "r": "Seriously? You're a lifesaver.",
+     "c": "steps ahead, then turns so you're still talking",
+     "why": "You solved her problem and asked for nothing.",
+     "sets": "let_ahead",
+     "spark": true
+    },
+    {
+     "id": "call",
+     "t": "What's the call about?",
+     "style": "curious",
+     "d": 7,
+     "tag": "good",
+     "r": "A dentist who wants their brand to feel “edgy.”",
+     "c": "rolls her eyes, smiling",
+     "why": "Her stress, her story.",
+     "sets": "asked_call"
+    },
+    {
+     "id": "worse",
+     "t": "Twenty minutes? In this line? It was nice knowing you.",
+     "style": "playful",
+     "d": 6,
+     "tag": "good",
+     "r": "Tell my clients I fought bravely.",
+     "c": "hand on heart",
+     "why": "You joined the bit without fixing anything."
+    },
+    {
+     "id": "rough",
+     "t": "Tell her about your own rough morning.",
+     "style": "safe",
+     "d": -6,
+     "tag": "miss",
+     "r": "Mm. Yeah.",
+     "c": "eyes drift to the clock",
+     "why": "She shared a stress and you took the floor.",
+     "act": true
+    }
+   ]
+  },
+  {
+   "id": "name",
+   "narr": "The barista calls: “Oat latte for… Myra?”",
+   "openers": {
+    "warm": "Don't. Don't you dare enjoy this.",
+    "neutral": "That's me. Apparently.",
+    "closed": "She reaches for the cup without looking over."
+   },
+   "choices": [
+    {
+     "id": "myra",
+     "t": "Myra. Mysterious. New name, new life.",
+     "style": "playful",
+     "d": 8,
+     "tag": "good",
+     "r": "Myra doesn't have a client call. Myra is free.",
+     "c": "plays along, grinning",
+     "why": "You gave her a bit to run with.",
+     "spark": true,
+     "sets": "myra",
+     "alt": {
+      "needs": "therapy_joke",
+      "t": "Is Myra also in therapy, or just the latte?",
+      "d": 11,
+      "r": "Myra's doing great. Myra has boundaries.",
+      "c": "laughs into her sleeve",
+      "why": "Callback. You built something only you two share."
+     }
+    },
+    {
+     "id": "name",
+     "t": "Is that not your name?",
+     "style": "safe",
+     "d": 4,
+     "tag": "ok",
+     "r": "It's Maya. Close enough at this hour.",
+     "c": "shrugs",
+     "why": "You get her name, but it's flat."
+    },
+    {
+     "id": "face",
+     "t": "Just raise an eyebrow at her.",
+     "style": "playful",
+     "dIf": {
+      "min": 50,
+      "hi": 9,
+      "lo": -3
+     },
+     "rHi": "I SAID don't.",
+     "cHi": "cracks up, points at you",
+     "rLo": "…What?",
+     "cLo": "frowns, takes the cup",
+     "whyHi": "A shared look works once you're in on the joke together.",
+     "whyLo": "Without rapport, a look is just odd.",
+     "act": true,
+     "spark": true
+    },
+    {
+     "id": "barista",
+     "t": "Loudly correct the barista for her.",
+     "style": "bold",
+     "d": -8,
+     "tag": "miss",
+     "r": "It's fine! Really. It's fine.",
+     "c": "winces",
+     "why": "Making a scene embarrasses her.",
+     "act": true
+    }
+   ]
+  },
+  {
+   "id": "lid",
+   "narr": "At the lid station she's juggling her laptop bag and drink.",
+   "openers": {
+    "warm": "Okay, your turn to be useful. Which lid is this?",
+    "neutral": "Why are there four sizes of lid.",
+    "closed": "She fights with a lid, back half turned."
+   },
+   "choices": [
+    {
+     "id": "pin",
+     "t": "Is that pin on your bag a tiny fried egg?",
+     "style": "curious",
+     "d": 8,
+     "tag": "good",
+     "r": "It is. He's my emotional support egg.",
+     "c": "lights up, taps the pin",
+     "why": "Specific and not about her body. You notice her.",
+     "spark": true,
+     "sets": "egg"
+    },
+    {
+     "id": "hold",
+     "t": "Hold her cup while she sorts the bag. Say nothing.",
+     "style": "safe",
+     "d": 5,
+     "tag": "good",
+     "r": "Oh. Thank you.",
+     "c": "relaxes her shoulders",
+     "why": "Useful, quiet, no strings.",
+     "act": true
+    },
+    {
+     "id": "tease",
+     "t": "You design brands for a living and a lid is winning?",
+     "style": "bold",
+     "dIf": {
+      "min": 50,
+      "hi": 11,
+      "lo": -6
+     },
+     "rHi": "Rude. Accurate. Rude.",
+     "cHi": "swats the air at you, grinning",
+     "rLo": "Wow. Okay.",
+     "cLo": "snaps the lid on, turns away",
+     "whyHi": "A tease lands once she's enjoying you.",
+     "whyLo": "Same line, too soon: it's just criticism.",
+     "spark": true
+    },
+    {
+     "id": "here",
+     "t": "I'm here most mornings, by the way.",
+     "style": "safe",
+     "d": 3,
+     "tag": "ok",
+     "r": "Noted.",
+     "c": "small, neutral smile",
+     "why": "Harmless, but vague."
+    }
+   ]
+  },
+  {
+   "id": "booth",
+   "narr": "Her drink's done. She hasn't left yet.",
+   "openers": {
+    "warm": "So what do you do when you're not rescuing strangers from coffee?",
+    "neutral": "Anyway. Laptop, call, panic.",
+    "closed": "She puts one earbud in."
+   },
+   "choices": [
+    {
+     "id": "answer",
+     "t": "Answer in one line, then ask what she'd design for this place.",
+     "style": "curious",
+     "d": 8,
+     "tag": "good",
+     "r": "Burn the menu. Start over. Obviously.",
+     "c": "sketches on a napkin",
+     "why": "Short answer, then back to what she loves.",
+     "spark": true,
+     "act": true
+    },
+    {
+     "id": "long",
+     "t": "Give her the full story of your job.",
+     "style": "safe",
+     "d": -7,
+     "tag": "miss",
+     "r": "Oh, nice. Nice.",
+     "c": "checks her phone",
+     "why": "She asked a small question and got a seminar.",
+     "act": true
+    },
+    {
+     "id": "rename",
+     "t": "I rename drinks. “Cloud Velvet Moment” was my worst work.",
+     "style": "playful",
+     "d": 7,
+     "tag": "good",
+     "r": "You monster.",
+     "c": "gasps, delighted",
+     "why": "A callback to where you started.",
+     "spark": true
+    },
+    {
+     "id": "let",
+     "t": "Don't let me make you late.",
+     "style": "safe",
+     "d": 4,
+     "tag": "good",
+     "r": "Thoughtful. Annoyingly.",
+     "c": "checks the time, doesn't move",
+     "why": "Making the exit easy builds trust."
+    }
+   ]
+  },
+  {
+   "id": "door",
+   "narr": "Her phone buzzes: call in five.",
+   "openers": {
+    "warm": "Ugh. The dentist awaits.",
+    "neutral": "Okay, that's my cue.",
+    "closed": "She is already moving toward the door."
+   },
+   "choices": [
+    {
+     "id": "luck",
+     "t": "Good luck out there.",
+     "style": "safe",
+     "d": 4,
+     "tag": "ok",
+     "r": "Thanks.",
+     "c": "nods, shoulders her bag",
+     "why": "Kind, nothing new."
+    },
+    {
+     "id": "edgy",
+     "t": "Pitch the dentist one terrible slogan on your way out of her life.",
+     "style": "playful",
+     "d": 7,
+     "tag": "good",
+     "r": "“Brace yourself.” I hate that I love it.",
+     "c": "stops at the door, laughing",
+     "why": "A quick gift that doesn't hold her up.",
+     "spark": true,
+     "alt": {
+      "needs": "asked_call",
+      "t": "Tell the dentist edgy starts with the molars.",
+      "d": 10,
+      "r": "Skulls with perfect teeth. I'm doing it.",
+      "c": "points at you, thrilled",
+      "why": "You remembered her actual problem."
+     }
+    },
+    {
+     "id": "door",
+     "t": "Hold the door, then step back.",
+     "style": "safe",
+     "d": 5,
+     "tag": "good",
+     "r": "Look at you.",
+     "c": "smiles on her way past",
+     "why": "A gesture that leaves her free.",
+     "act": true
+    },
+    {
+     "id": "follow",
+     "t": "Walk with her to keep talking.",
+     "style": "bold",
+     "d": -12,
+     "tag": "creep",
+     "r": "I really do have to go…",
+     "c": "walks faster",
+     "why": "Crowding someone who's leaving is the fastest way to feel creepy.",
+     "act": true
+    }
+   ]
+  }
+ ],
+ "groupChat": {
+  "name": "coffee & chaos",
+  "friends": [
+   "Priya",
+   "Dee"
+  ]
+ },
+ "endings": {
+  "number": [
+   "Sure. Text me something better than “hey.”",
+   [
+    "Maya: a guy in line made my morning not terrible. he has my number",
+    "Dee: if he texts \"hey\" you block him"
+   ]
+  ],
+  "numberCloseNo": [
+   "Mm, not my number. Not yet.",
+   []
+  ],
+  "instaYes": [
+   "@mayamakesthings. Don't judge the dentist content.",
+   [
+    "Maya: gave coffee line guy my insta. trial period",
+    "Priya: very corporate of you"
+   ]
+  ],
+  "instaNo": [
+   "I keep that pretty private, sorry.",
+   [
+    "Maya: he asked for my number then my insta. sir",
+    "Dee: the sequel nobody ordered"
+   ]
+  ],
+  "politeNo": [
+   "That's sweet, but I'm gonna pass.",
+   [
+    "Maya: got asked out before my coffee was done",
+    "Priya: the audacity of 8am"
+   ]
+  ],
+  "bluntYes": [
+   "…Bold. Okay, fine. You earned it.",
+   "use:number"
+  ],
+  "bluntNo": [
+   "Wow. Straight to it. No.",
+   "use:politeNo"
+  ],
+  "cleanExit": [
+   "Oh. Yeah, you too.",
+   [
+    "Maya: nice guy in line. didn't even make it weird",
+    "Dee: rare. should've been tagged"
+   ]
+  ],
+  "missed": [
+   "Wait, that's it? Okay…",
+   [
+    "Maya: thought he was gonna ask. he did not",
+    "Priya: tragic. go back tomorrow"
+   ]
+  ],
+  "leftEarly": [
+   "Oh. Bye.",
+   [
+    "Maya: guy said one thing and evaporated",
+    "Dee: a coffee ghost"
+   ]
+  ],
+  "bowedOut": [
+   "Thanks for being cool about it.",
+   [
+    "Maya: told him no and he was normal about it??",
+    "Priya: frame him"
+   ]
+  ],
+  "screenshotted": [
+   "(She has already left.)",
+   [
+    "Maya: ugh. the coffee line today",
+    "Dee: sending a muffin in solidarity"
+   ]
+  ]
+ },
+ "place": "Coffee shop, 8:42 a.m.",
+ "char": {
+  "name": "Maya",
+  "pronouns": "she/her",
+  "personality": "Brand designer in her late 20s. Dry, quick wit. Friendly but busy: she has a client call in 20 minutes. Likes specific, observant humor; dislikes being crowded or complimented on looks by strangers."
+ },
+ "introLines": [
+  "Grindhouse Coffee. 8:42 a.m.",
+  "The line is long. Everyone is tired.",
+  "The woman ahead of you is squinting at the menu board.",
+  "Every drink has been renamed something unhinged.",
+  "Your goal: read her. If the moment's there, ask."
+ ],
+ "intro": "You're in line at Grindhouse Coffee. The woman ahead of you is squinting at a menu board where every drink has been renamed something unhinged.",
+ "cues": [
+  "arms crossed, eyes on her phone",
+  "polite, half-turned toward the menu",
+  "relaxed, keeps glancing back at you",
+  "turned fully toward you, laughing easily"
+ ],
+ "askNarr": "She's got her drink in hand and one eye on the clock."
+}
+</script>
+<!-- @end data/maya.json -->
+<!-- @inline src/ui.js -->
+<script>
+/* =====================================================================
+   COLD APPROACH: UI. All rules live in CAEngine (src/engine.js); this
+   file only shows things and feeds the player's picks in. Scenarios come
+   from data/*.json (inlined into index.html as <script type="application/json"
+   data-scenario> by tools/build.js), so a new character is a new data file.
+   ===================================================================== */
+const E = window.CAEngine;
+const SCENARIOS = [...document.querySelectorAll("script[data-scenario]")].map(n => JSON.parse(n.textContent));
+/* rooms not written yet: shown on Home, not playable */
+const COMING = [{ sheet: "june", name: "June", title: "Second-Hand Feelings" }, { sheet: "sam", name: "Sam", title: "Plus-One, Minus Plan" }]
+  .filter(c => !SCENARIOS.some(s => s.char.name === c.name));
+const sheetOf = sc => sc.char.sheet || sc.char.name.toLowerCase();
+const FRIEND_COLORS = ["#B69CFF", "#FF8A5B", "#C6F432", "#9DB4FF"];
+const friendColor = (sc, f) => FRIEND_COLORS[Math.max(0, sc.groupChat.friends.indexOf(f))];
+
+/* the decisions are controls, not script: same wording for every character */
+const ASK_CARDS = [
+  { k: "number", icon: "phone", t: "I've really liked talking with you. Could I get your number?" },
+  { k: "insta", icon: "insta", t: "Want to swap Instagrams?" },
+  { k: "blunt", icon: "bolt", t: "So. Your number. Let's have it." },
+  { k: "exit", icon: "wave", t: "It was really nice meeting you. Have a good one." }
+];
+const BACKUP_CARDS = [
+  { k: "insta", icon: "insta", t: "No worries. Instagram instead?" },
+  { k: "bow", icon: "wave", t: "No worries at all. It was really nice meeting you." }
+];
+const MOOD_WORD = ["closed off", "neutral", "warm", "happy"];
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const REDUCED = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+const pace = ms => (REDUCED ? Math.min(ms, 300) : ms);
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const BACK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
+const ICONS = {
+  phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>',
+  insta: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6" fill="currentColor"/></svg>',
+  bolt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z"/></svg>',
+  wave: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V5.5a1.5 1.5 0 013 0V11M11 10.5V4a1.5 1.5 0 013 0v7M14 10.5V5.5a1.5 1.5 0 013 0V14a7 7 0 01-7 7h-.5a6 6 0 01-4.6-2.2L3 15.5a1.5 1.5 0 012.2-2L8 16"/></svg>',
+  act: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  ask: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 01-11.6 7.1L4 20.5l1.4-5A8 8 0 1121 12z"/></svg>'
+};
+
+/* ---------- persistence (per browser; works without storage) ---------- */
+const STORE_KEY = "coldapproach:v1";
+const DATA = (() => { let d = {}; try { d = JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch (e) {} return Object.assign({ best: {}, streak: 0, lastDaily: null }, d); })();
+const persist = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(DATA)); } catch (e) {} };
+const EPOCH_DAY = Math.floor(Date.UTC(2026, 11, 1) / 86400000);
+function today() { const n = new Date(); return Math.floor((n.getTime() - n.getTimezoneOffset() * 60000) / 86400000); }
+
+/* ---------- pixel stages: whole-number scale, cropped to the box ---------- */
+function fitStage(box, cv, { min = 2, max = 4, cols = 180 } = {}) {
+  const w = box.clientWidth || 360, s = clamp(Math.floor(w / cols), min, max);
+  const k = Math.max(1, Math.round(window.devicePixelRatio || 1));
+  cv.width = RTR.SW * s * k; cv.height = RTR.SH * s * k;
+  cv.style.width = RTR.SW * s + "px"; cv.style.height = RTR.SH * s + "px";
+  box.style.height = RTR.SH * s + "px";
+  cv.style.left = Math.round((w - RTR.SW * s) / 2) + "px";
+}
+const AVATAR = {};
+function buildAvatars() {
+  Object.keys(RTR.CHARACTERS).forEach(id => {
+    const cv = document.createElement("canvas"); cv.width = 48; cv.height = 48;
+    RTR.snapshot(id, 2, cv, [78, 34, 24, 24]); AVATAR[id] = cv.toDataURL();
+  });
+}
+function show(id) { document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id)); window.scrollTo(0, 0); }
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("on"), 1800); }
+
+/* =====================================================================
+   RUN CONTROL: every pending step checks its run token, so quitting or
+   restarting cancels it and a late reply can't leak into the next run.
+   ===================================================================== */
+let G = null, RUN = 0;
+const alive = run => !!G && G.run === run && RUN === run;
+function cancelRun() { RUN++; G = null; clearTimeout(introTimer); RTR.stop(); }
+
+/* ---------- HOME ---------- */
+const dailyRoom = d => SCENARIOS[((d % SCENARIOS.length) + SCENARIOS.length) % SCENARIOS.length];
+function renderHome() {
+  cancelRun();
+  const d = today(), daily = dailyRoom(d);
+  const streak = DATA.lastDaily === d || DATA.lastDaily === d - 1 ? DATA.streak : 0;
+  const bests = Object.values(DATA.best);
+  const chips = $("homeChips"); chips.replaceChildren();
+  const chip = (k, v) => { const c = el("span", "chip"); c.append(k + " "); c.appendChild(el("b", null, v)); return c; };
+  chips.append(chip("Day", String(d - EPOCH_DAY + 1)), chip("Streak", String(streak)), chip("Best", bests.length ? String(Math.max(...bests)) : "–"));
+
+  const hero = el("div", "hero"), stage = el("div", "stage"), cv = el("canvas");
+  cv.setAttribute("role", "img"); cv.setAttribute("aria-label", `${daily.char.name}, pixel art, ${daily.place}`);
+  stage.appendChild(cv); hero.appendChild(stage);
+  const meta = el("div", "meta"), top = el("div");
+  top.appendChild(el("span", "tag", DATA.lastDaily === d ? "Played today" : "Today"));
+  const go = el("button", "btn primary", "Enter the room"); go.onclick = () => startIntro(daily, true);
+  meta.append(top, el("h2", null, daily.title), el("div", "sub", `${daily.place} · ${daily.char.name}`), go);
+  hero.appendChild(meta); $("daily").replaceChildren(hero);
+
+  const th = $("threads"); th.replaceChildren();
+  SCENARIOS.forEach(sc => {
+    const row = el("button", "thread"), best = DATA.best[sc.id];
+    row.append(avatarBox(sheetOf(sc)), threadText(`${sc.char.name} · ${sc.title}`, sc.place));
+    const right = el("div");
+    if (best != null) { right.className = "score"; right.textContent = best; right.appendChild(el("small", null, "best")); }
+    else right.appendChild(el("span", "newtag", "New"));
+    row.appendChild(right);
+    row.setAttribute("aria-label", `${sc.char.name}, ${sc.title}` + (best != null ? `, best score ${best}` : ", new"));
+    row.onclick = () => startIntro(sc, sc === daily);
+    th.appendChild(row);
+  });
+  COMING.forEach(c => {
+    const row = el("div", "thread soon");
+    row.append(avatarBox(c.sheet), threadText(`${c.name} · ${c.title}`, "Being written"));
+    const right = el("div"); right.appendChild(el("span", "soontag", "Coming soon")); row.appendChild(right);
+    row.setAttribute("aria-label", `${c.name}, ${c.title}, coming soon`);
+    th.appendChild(row);
+  });
+  show("home");
+  requestAnimationFrame(() => { fitStage(stage, cv, { min: 2 }); RTR.snapshot(sheetOf(daily), 2, cv); });
+}
+function avatarBox(sheet) { const av = el("div", "av"), img = el("img"); img.alt = ""; if (AVATAR[sheet]) img.src = AVATAR[sheet]; av.appendChild(img); return av; }
+function threadText(title, sub) { const m = el("div", "min"); m.append(el("b", null, title), el("span", "prev", sub)); return m; }
+
+/* ---------- INTRO ---------- */
+let introTimer = null;
+function startIntro(sc, isDaily) {
+  cancelRun();
+  const box = $("ilines"); box.replaceChildren();
+  const lines = sc.introLines.map((t, k) => {
+    const d = el("div", "iline" + (k === 0 ? " first" : "") + (/^your goal/i.test(t) ? " goal" : ""), t);
+    box.appendChild(d); return d;
+  });
+  let shown = 0;
+  const begin = $("ibegin"); begin.disabled = true; $("ihint").hidden = false;
+  const done = () => { $("ihint").hidden = true; begin.disabled = false; begin.focus(); };
+  const reveal = () => {
+    clearTimeout(introTimer); if (shown >= lines.length) return;
+    lines[shown].classList.add("on"); shown++;
+    if (shown === lines.length) return done();
+    introTimer = setTimeout(reveal, 1100 + lines[shown - 1].textContent.length * 38);   // reading time
+  };
+  $("intro").onclick = e => { if (!e.target.closest("button")) reveal(); };
+  $("iskip").onclick = e => { e.stopPropagation(); clearTimeout(introTimer); lines.forEach(l => l.classList.add("on")); shown = lines.length; done(); };
+  begin.onclick = e => { e.stopPropagation(); clearTimeout(introTimer); beginPlay(sc, isDaily); };
+  show("intro");
+  introTimer = setTimeout(reveal, 500);
+}
+
+/* ---------- PLAY ---------- */
+function beginPlay(sc, isDaily) {
+  cancelRun();
+  const run = RUN;
+  G = { run, sc, isDaily, s: E.newRun(sc), transcript: ["Narrator: " + sc.intro], startMood: E.bucket(sc.start),
+        said: {}, steps: [], final: null };
+  $("pName").textContent = sc.char.name; $("pPlace").textContent = sc.place;
+  $("pCanvas").setAttribute("aria-label", `${sc.char.name}, pixel art, ${sc.place}`);
+  $("log").replaceChildren(); $("tray").replaceChildren();
+  setCue("pCue", sc.cues[G.startMood]);
+  show("play");
+  requestAnimationFrame(() => { fitStage($("pStage"), $("pCanvas"), { min: 2 }); RTR.live($("pCanvas"), sheetOf(sc), G.startMood); });
+  nextBeat(run);
+}
+const setCue = (id, text) => { $(id).textContent = text || ""; };
+function scrollLog(box) { box.scrollTop = box.scrollHeight; if (box.id === "mlog" && box.lastChild) box.lastChild.scrollIntoView({ block: "nearest", behavior: REDUCED ? "auto" : "smooth" }); }
+function addNarr(t, box = $("log")) { box.appendChild(el("div", "narr", t)); G.transcript.push("Narrator: " + t); scrollLog(box); }
+function themRow() { const m = el("div", "msg them"), img = el("img"); img.alt = ""; img.src = AVATAR[sheetOf(G.sc)] || ""; m.appendChild(img); return m; }
+function addThem(t, box = $("log")) {
+  if (!t) return;
+  const m = themRow(), b = el("div", "bub", t); b.setAttribute("aria-label", `${G.sc.char.name}: ${t}`);
+  m.appendChild(b); box.appendChild(m); G.transcript.push(G.sc.char.name + ": " + t); scrollLog(box);
+}
+/* her line can be speech or a stage direction like "(She has already left.)" */
+function addHerLine(t, box) { if (!t) return; if (E.isStage(t)) addNarr(t.replace(/^\((.*)\)$/, "$1"), box); else addThem(t, box); }
+function addBody(t, box = $("log")) { if (!t) return; box.appendChild(el("div", "bodyl", t)); G.transcript.push(`(${G.sc.char.name} ${t})`); scrollLog(box); }
+function addYou(text, act, box = $("log")) {
+  const m = el("div", "msg you" + (act ? " act" : "")); m.appendChild(el("div", "bub", text)); box.appendChild(m);
+  G.transcript.push("Player" + (act ? " (action)" : "") + ": " + text); scrollLog(box);
+}
+function typing(box) {
+  const m = themRow(), b = el("div", "bub");
+  b.innerHTML = '<span class="typing" aria-label="typing"><i></i><i></i><i></i></span>';
+  m.appendChild(b); box.appendChild(m); scrollLog(box); return m;
+}
+/* her reply after a typing beat: Voice (AI later) or the scripted line */
+async function herReply(ctx, scripted, box) {
+  const t = typing(box);
+  const ok = v => !!v && typeof v.c === "string" && typeof v.r === "string";
+  const minWait = wait(pace(scripted.r ? 650 : 380));
+  const out = Voice.enabled ? await withFallback(Voice.reaction(ctx, scripted), VOICE_TIMEOUT.reaction, scripted, ok) : scripted;
+  await minWait; t.remove(); return out;
+}
+
+async function nextBeat(run) {
+  const sc = G.sc;
+  if (E.mustDecide(sc, G.s)) return openMoment(run, true);
+  const k = G.s.beatsPlayed, b = sc.beats[k];
+  G.s = E.present(sc, G.s, k);
+  const o = G.s.shown[k];
+  if (b.narr) { await wait(pace(300)); if (!alive(run)) return; addNarr(b.narr); }
+  if (o) { await wait(pace(450)); if (!alive(run)) return; o.stage ? addNarr(o.text) : addThem(o.text); }
+  renderTray(run);
+}
+function renderTray(run) {
+  const tray = $("tray"); tray.replaceChildren(el("div", "label", "Reply with…"));
+  const lock = () => tray.querySelectorAll("button").forEach(x => (x.disabled = true));
+  shuffle(E.choicesFor(G.sc, G.s)).forEach(c => {
+    const b = el("button", "opt" + (c.act ? " act" : ""));
+    if (c.act) { b.insertAdjacentHTML("beforeend", ICONS.act); b.setAttribute("aria-label", "Action: " + c.t); }
+    b.appendChild(el("span", null, c.t));
+    b.onclick = () => { lock(); b.classList.add("picked"); pick(c.id, run); };
+    tray.appendChild(b);
+  });
+  if (E.canDecide(G.sc, G.s)) {
+    const row = el("div", "decide");
+    const ask = el("button", "askb"); ask.innerHTML = ICONS.ask; ask.appendChild(el("span", null, "Ask now"));
+    const out = el("button"); out.innerHTML = ICONS.wave; out.appendChild(el("span", null, "Head out"));
+    ask.onclick = () => { lock(); openMoment(run, false); };
+    out.onclick = () => { lock(); headOutNow(run); };
+    row.append(ask, out); tray.appendChild(row);
+  }
+}
+async function pick(id, run) {
+  const sc = G.sc, k = G.s.beatsPlayed, base = sc.beats[k].choices.find(c => c.id === id);
+  const shownText = E.choicesFor(sc, G.s).find(c => c.id === id);
+  addYou(shownText.t, shownText.act);
+  G.s = E.choose(sc, G.s, base);
+  const pk = G.s.picks[k];
+  await wait(pace(250)); if (!alive(run)) return;
+  const out = await herReply({ scenario: sc, state: G.s, choice: pk, transcript: G.transcript }, { r: pk.r, c: pk.c }, $("log"));
+  if (!alive(run)) return;
+  G.said[k] = out;
+  addThem(out.r);
+  /* reaction layer: visual only, never touches the score */
+  RTR.react(pk.react, { thenMood: pk.moodAfter });
+  setCue("pCue", out.c); addBody(out.c);
+  await wait(pace(pk.react ? 1300 : 800)); if (!alive(run)) return;
+  nextBeat(run);
+}
+async function headOutNow(run) {
+  const card = ASK_CARDS.find(a => a.k === "exit");
+  addYou(card.t, false);
+  G.s = E.headOut(G.sc, G.s);
+  await settle(run, $("log"), card);
+  if (!alive(run)) return;
+  const b = el("button", "btn primary", "See how you did"); b.onclick = () => renderResult(run);
+  $("tray").replaceChildren(b); b.focus({ preventScroll: true });
+}
+/* she answers a decision: holds `thinking` for an ask, then her line; the face settles */
+async function settle(run, box, card) {
+  const sc = G.sc, s = G.s, last = s.asks[s.asks.length - 1], m = E.bucket(s.interest);
+  const cueId = box.id === "mlog" ? "mCue" : "pCue";
+  const asking = last.kind !== "exit" && last.kind !== "bow";
+  const lineKey = s.result ? s.result.line : last.line;
+  /* her face after the answer; a close-call no shows the clue: regretful (warm) vs a step back (cool) */
+  const refused = last.yes === false && s.phase !== "backup";
+  const faceMood = s.phase === "backup" ? (s.firstNo === "warm" ? m : Math.max(0, m - 1)) : refused ? Math.min(m, 1) : m;
+  const scripted = { r: E.endingLine(sc, lineKey), c: sc.cues[faceMood] };
+  if (asking) { RTR.react("thinking", { hold: Infinity }); setCue(cueId, "considering it…"); }
+  const [out] = await Promise.all([
+    herReply({ scenario: sc, state: s, decision: last, transcript: G.transcript }, scripted, box),
+    wait(pace(asking ? 2200 : 400))]);
+  if (!alive(run)) return;
+  const r = s.result, yes = !!last.yes;
+  RTR.endReaction(faceMood);
+  if (yes) RTR.react("amused", { thenMood: Math.max(faceMood, 2) });
+  else if (r && r.ending === "screenshotted") RTR.react("cringe", { thenMood: 0 });
+  else if (last.kind === "blunt") RTR.react("cringe", { thenMood: faceMood });
+  addHerLine(out.r, box); setCue(cueId, out.c);
+  G.steps.push({ card, r: out.r, c: out.c, ask: last });
+  G.final = out;
+}
+
+/* ---------- THE MOMENT ---------- */
+function openMoment(run, forced) {
+  const sc = G.sc;
+  $("mSub").textContent = sc.char.name + (forced ? " · last chance" : "");
+  $("mCanvas").setAttribute("aria-label", `${sc.char.name}, close up`);
+  const narr = forced ? sc.askNarr : "She's still here. Your call.";
+  $("mNarr").textContent = narr; G.transcript.push("Narrator: " + narr);
+  const said = G.said[G.s.beatsPlayed - 1];
+  setCue("mCue", said ? said.c : sc.cues[E.bucket(G.s.interest)]);
+  $("mlog").replaceChildren(); $("mfoot").replaceChildren();
+  cards(ASK_CARDS, a => decide(a, run));
+  show("moment");
+  requestAnimationFrame(() => { fitStage($("mStage"), $("mCanvas"), { min: 3, max: 4, cols: 120 }); RTR.live($("mCanvas")); });
+}
+function cards(list, onPick) {
+  const asks = $("asks"); asks.replaceChildren();
+  list.forEach(a => {      // equal weight, fixed order
+    const b = el("button", "ask"), ic = el("span", "ic"); ic.innerHTML = ICONS[a.icon];
+    b.append(ic, el("span", null, a.t));
+    b.onclick = () => { asks.querySelectorAll("button").forEach(x => (x.disabled = true)); b.classList.add("picked"); onPick(a); };
+    asks.appendChild(b);
+  });
+}
+async function decide(a, run) {
+  const sc = G.sc, box = $("mlog");
+  addYou(a.t, false, box);
+  G.s = a.k === "exit" ? E.headOut(sc, G.s) : E.ask(sc, G.s, a.k);
+  await settle(run, box, a); if (!alive(run)) return;
+  if (G.s.phase === "backup") {
+    await wait(pace(600)); if (!alive(run)) return;
+    cards(BACKUP_CARDS, b => backupPick(b, run));
+    $("asks").scrollIntoView({ block: "nearest", behavior: REDUCED ? "auto" : "smooth" });
+    return;
+  }
+  doneButton(run);
+}
+async function backupPick(b, run) {
+  const box = $("mlog");
+  addYou(b.t, false, box);
+  G.s = E.backup(G.sc, G.s, b.k);
+  await settle(run, box, b); if (!alive(run)) return;
+  doneButton(run);
+}
+async function doneButton(run) {
+  await wait(pace(600)); if (!alive(run)) return;
+  $("asks").replaceChildren();
+  const b = el("button", "btn primary", "See how you did"); b.onclick = () => renderResult(run);
+  $("mfoot").replaceChildren(b); b.focus({ preventScroll: true });
+  b.scrollIntoView({ block: "nearest", behavior: REDUCED ? "auto" : "smooth" });
+}
+
+/* ---------- RESULTS ---------- */
+function outcomeSub(s) {
+  const first = s.asks[0];
+  return {
+    number: first.kind === "blunt" ? "Bold, and she was already sold." : "You asked while the moment was there.",
+    cleanExit: "You read it and left on a good note. That's a full win.",
+    insta: "A lighter ask, right on time.",
+    instaBackup: "Not the number, but you kept the door open.",
+    missed: "She was waiting for you to ask.",
+    bowedOut: "She said not today, and you took it well.",
+    leftEarly: s.creep ? "After that line, leaving was the least you could do." : "You left before anything had a chance to happen.",
+    politeNo: "Not the right moment.",
+    secondNo: "Asking twice rarely helps.",
+    screenshotted: "You'll be in her group chat for a while."
+  }[s.result.ending];
+}
+const short = t => { const w = t.replace(/[.!?…]+$/, "").split(" "); return w.length > 7 ? w.slice(0, 6).join(" ") + "…" : w.join(" "); };
+const quote = t => (/[“”"]/.test(t) ? `‘${t}’` : `“${t}”`);
+const NUM = ["no", "one", "two", "three", "four", "five", "six"];
+/* the timing explanation, from the engine's timing story; never uses numbers for hidden values */
+function timingText(sc, s) {
+  const st = E.timingStory(sc, s), o = st.openedAfter, c = st.closedAfter;
+  const after = p => `right after ${quote(short(p.t))}`;
+  switch (st.kind) {
+    case "creep": return "After a creep pick there's no good moment left. Back off, don't push.";
+    case "inWindow": {
+      if (st.leaving) return `Your window was open, ${after(o)}, and you left anyway.`;
+      const first = s.asks[0];
+      if (!first.yes && first.kind === "blunt") return `Your window was open, ${after(o)}, but she wasn't sold enough for a line that blunt.`;
+      if (!first.yes) return `Your window was open, ${after(o)}, but she wasn't quite there yet for that ask.`;
+      return `You asked inside your window, which opened ${after(o)}.`;
+    }
+    case "late": return `Your window opened ${after(o)} and closed ${after(c)}. ` +
+      (st.leaving ? "By the time you left, she was ready for you to go." : `You stayed ${NUM[st.beatsLate] || st.beatsLate} beat${st.beatsLate > 1 ? "s" : ""} too long.`);
+    case "early": return st.leaving ? "You left while things were still warming up." : "She was warming up, but nothing had clicked yet. A little early.";
+    default: return st.leaving ? "There was no moment to miss, so leaving was fair." : "She never warmed up enough for a moment to open.";
+  }
+}
+const TIMING_TAG = { inWindow: "In the window", late: "Too late", early: "Too early", neverWarm: "No moment yet", creep: "No moment left" };
+
+function renderResult(run) {
+  if (!alive(run)) return;
+  RTR.stop();
+  const sc = G.sc, s = G.s, r = s.result, story = E.timingStory(sc, s);
+
+  /* save */
+  const prev = DATA.best[sc.id], newBest = prev != null && r.score > prev;
+  if (prev == null || r.score > prev) DATA.best[sc.id] = r.score;
+  if (G.isDaily) { const d = today(); if (DATA.lastDaily !== d) { DATA.streak = DATA.lastDaily === d - 1 ? DATA.streak + 1 : 1; DATA.lastDaily = d; } }
+  persist();
+
+  const root = $("result"); root.replaceChildren();
+  const top = el("div", "rtop"), back = el("button", "iconbtn");
+  back.setAttribute("aria-label", "Back to home"); back.innerHTML = BACK_SVG; back.onclick = renderHome;
+  top.append(back, el("div", "t", `${sc.char.name} · ${sc.title}`)); root.appendChild(top);
+
+  /* 1. hero: color follows the temperature; temperature + outcome as chips */
+  const hero = el("div", "heroc t" + r.temperature);
+  const said = el("div", "said"), im = el("img"); im.alt = ""; im.src = AVATAR[sheetOf(sc)] || "";
+  const herLine = G.final && G.final.r ? G.final.r : "…";
+  const sb = el("div", "bub" + (E.isStage(herLine) ? " stage" : ""), herLine);
+  if (G.final && G.final.c) sb.appendChild(el("span", "bl", G.final.c));
+  said.append(im, sb); hero.appendChild(said);
+  const row = el("div", "row"), left = el("div");
+  left.append(el("h2", null, r.name), el("div", "osub", outcomeSub(s)));
+  const scb = el("div", "score"); scb.append(el("b", null, String(r.score)), el("small", null, "out of 100" + (newBest ? " · new best" : "")));
+  row.append(left, scb); hero.appendChild(row);
+  const hc = el("div", "hchips"); hc.append(el("span", null, r.temperatureName), el("span", null, r.name)); hero.appendChild(hc);
+  root.appendChild(hero);
+
+  /* 2. what she told the group chat (scripted; Voice can replace it later) */
+  const gp = el("div", "panel"), gh = el("h3", null, `What ${sc.char.name} told the group chat`); gp.appendChild(gh);
+  const gc = el("div", "gc"), head = el("div", "gchead"), stack = el("div", "stackav");
+  sc.groupChat.friends.forEach(f => { const i = el("i", null, f[0]); i.style.background = friendColor(sc, f); stack.appendChild(i); });
+  const sim = el("img"); sim.alt = ""; sim.src = AVATAR[sheetOf(sc)] || ""; stack.appendChild(sim);
+  const ht = el("div", "t"); ht.append(el("b", null, sc.groupChat.name), el("small", null, [sc.char.name, ...sc.groupChat.friends].join(", ")));
+  head.append(stack, ht, el("time", null, "just now"));
+  const body = el("div", "gcbody"); body.setAttribute("aria-live", "polite");
+  gc.append(head, body); gp.appendChild(gc); root.appendChild(gp);
+
+  /* 3. how you read her */
+  const tp = el("div", "panel"); tp.appendChild(el("h3", null, "How you read her"));
+  const ul = el("ul", "timeline");
+  const item = (icCls, icHTML, icText, parts) => {
+    const li = el("li"), ic = el("span", "tic " + icCls);
+    if (icHTML) ic.innerHTML = icHTML; else if (icText) ic.textContent = icText;
+    const d = el("div", "tl"); parts.forEach(p => p && d.appendChild(p)); li.append(ic, d); ul.appendChild(li);
+  };
+  const mark = t => { const li = el("li", "mark"); li.append(el("span", "tic win"), el("div", "tl", t)); ul.appendChild(li); };
+  const herSpan = (rr, cc) => (cc || rr ? el("span", "her", (rr ? (E.isStage(rr) ? rr + " " : quote(rr) + " ") : "") + (cc ? `(${cc})` : "")) : null);
+  item("start", null, "•", [el("span", "act", `She starts out ${MOOD_WORD[G.startMood]}`), el("span", "her", sc.cues[G.startMood])]);
+  s.picks.forEach(p => {
+    const sh = G.said[p.beat] || p, tag = E.pickTag(p);
+    item(p.tag, p.tag === "good" ? ICONS.check : null, p.tag === "miss" ? "!" : p.tag === "creep" ? "×" : "•",
+      [p.act ? el("span", "act", p.t) : el("q", null, p.t), herSpan(sh.r, sh.c),
+       el("span", "mt " + tag, tag + (p.callback ? " · callback" : "")), el("span", "why", p.why)]);
+    if (p.windowEvent === "opened") mark("Your window opened");
+    if (p.windowEvent === "closed") mark("Your window closed");
+  });
+  G.steps.forEach((st, i) => {
+    const last = i === G.steps.length - 1;
+    item("tic-ask", ICONS[st.card.icon] || ICONS.ask, null, [el("q", null, st.card.t), herSpan(st.r, null),
+      i === 0 ? el("span", "mt askt", TIMING_TAG[story.kind]) : last ? el("span", "mt askt", r.name) : null,
+      i === 0 ? el("span", "why", timingText(sc, s)) : null]);
+  });
+  tp.appendChild(ul); root.appendChild(tp);
+
+  /* 4. one plain-language score line: the ending, then what moved it. No hidden values. */
+  const [floor, topB] = r.band, mid = floor + Math.round((topB - floor) / 2);
+  const parts = [`${r.name} starts at <b>${mid}</b>`];
+  if (s.good) parts.push(`${s.good} good read${s.good > 1 ? "s" : ""} <b>+${5 * s.good}</b>`);
+  if (s.miss) parts.push(`${s.miss} miss${s.miss > 1 ? "es" : ""} <b>−${5 * s.miss}</b>`);
+  if (s.creep) parts.push(`${s.creep} creep pick${s.creep > 1 ? "s" : ""} <b>−${12 * s.creep}</b>`);
+  const raw = mid + 5 * s.good - 5 * s.miss - 12 * s.creep;
+  const sl = el("p", "scoreline");
+  sl.innerHTML = `How ${r.score} adds up: ` + parts.join(" · ") +
+    (raw > topB ? ` (this ending tops out at ${topB})` : raw < floor ? ` (this ending can't go below ${floor})` : "") + ".";
+  root.appendChild(sl);
+
+  /* 5. buttons */
+  const btns = el("div", "rbtns"), share = el("button", "btn primary", "Share result"), two = el("div", "two");
+  const again = el("button", "btn ghost", "Try again"); again.onclick = () => beginPlay(sc, false);
+  const home = el("button", "btn ghost", "Home"); home.onclick = renderHome;
+  two.append(again, home); btns.append(share, two); root.appendChild(btns);
+  show("result");
+
+  const scripted = E.resultChat(sc, s);
+  let chat = scripted;
+  share.onclick = () => shareResult(sc, r, chat);
+  const fill = async msgs => {
+    body.replaceChildren();
+    for (const m of msgs) {
+      if (!alive(run)) return;
+      const g = el("div", "gm " + (m.from === "me" ? "me" : "fr"));
+      if (m.from !== "me") { const w = el("span", "who", m.from); w.style.color = friendColor(sc, m.from); g.appendChild(w); }
+      g.appendChild(el("div", "bub", m.text)); body.appendChild(g);
+      await wait(pace(380));
+    }
+  };
+  const okChat = v => Array.isArray(v) && v.length >= 2 && v.every(m => m && typeof m.text === "string" && typeof m.from === "string");
+  if (Voice.enabled) {
+    withFallback(Voice.groupChat({ scenario: sc, state: s, result: r, transcript: G.transcript }, scripted), VOICE_TIMEOUT.groupChat, scripted, okChat)
+      .then(m => { if (alive(run)) { chat = m; fill(m); } });
+  } else fill(scripted);
+}
+async function shareResult(sc, r, chat) {
+  const q = (chat || []).find(m => m.from === "me");
+  const text = `cold approach. · ${sc.char.name} at ${sc.title}\n${r.name} · ${r.temperatureName} · ${r.score}/100` + (q ? `\nwhat she told the group chat: "${q.text}"` : "");
+  try {
+    if (navigator.share) { await navigator.share({ title: "Cold Approach", text }); return; }
+    await navigator.clipboard.writeText(text); toast("Copied to clipboard");
+  } catch (e) { if (e && e.name === "AbortError") return; toast("Couldn't share from here"); }
+}
+
+/* ---------- wiring ---------- */
+$("pquit").onclick = renderHome; $("mquit").onclick = renderHome;
+let rz = null;
+window.addEventListener("resize", () => {
+  clearTimeout(rz);
+  rz = setTimeout(() => {
+    const on = document.querySelector(".screen.on"); if (!on) return;
+    if (on.id === "play") fitStage($("pStage"), $("pCanvas"), { min: 2 });
+    else if (on.id === "moment") fitStage($("mStage"), $("mCanvas"), { min: 3, max: 4, cols: 120 });
+    else if (on.id === "home") renderHome();
+  }, 120);
+});
+(function boot() {
+  const bad = SCENARIOS.map(sc => [sc, E.validate(sc)]).filter(([, e]) => e.length);
+  if (bad.length) console.error("Scenario data errors", bad.map(([sc, e]) => sc.id + ": " + e.join("; ")));
+  buildAvatars();
+  renderHome();
+})();
+</script>
+<!-- @end src/ui.js -->
+</body>
+</html>
