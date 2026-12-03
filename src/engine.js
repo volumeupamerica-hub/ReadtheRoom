@@ -128,12 +128,14 @@
   /* Stage directions ("She puts one earbud in.") render as narration, speech as her bubble. */
   const isStage = t => /^(She|Her)\b/.test(t) || /^\(.*\)$/.test(t);
   /* The opener for beat k, given the state after the beats before it.
-     Priority: closing signal (window expired) > open signal (window open) > mood opener. */
+     Priority: closing signal > open signal > mood opener. A signal shows once, on the
+     first beat after the window closes or opens; after that she goes back to mood openers
+     (decided Dec 3, so "Anyway…" doesn't open every remaining beat). */
   function opener(sc, s, k = s.beatsPlayed) {
     const b = sc.beats[k], sig = sc.signals || {};
     let kind, text;
-    if (s.expired !== null && sig.closing) { kind = "closing"; text = sig.closing; }
-    else if (s.open && sig.open) { kind = "open"; text = sig.open; }
+    if (s.expired !== null && s.expired === k - 1 && sig.closing) { kind = "closing"; text = sig.closing; }
+    else if (s.open && s.opened === k - 1 && sig.open) { kind = "open"; text = sig.open; }
     else {
       const m = bucket(s.interest), o = b.openers || {};
       kind = m >= 2 ? "warm" : m === 1 ? "neutral" : "closed";
@@ -204,8 +206,9 @@
   function headOut(sc, s) {
     if (s.phase !== "play" || !s.beatsPlayed) throw new Error("can't head out now");
     const timing = timingClass(sc, s);
+    /* a creep pick turns a later clean exit into left early (decided Dec 3) */
     const ending = s.open ? "missed"
-      : s.beatsPlayed >= 3 || s.expired !== null || s.closingSeen ? "cleanExit" : "leftEarly";
+      : !s.creep && (s.beatsPlayed >= 3 || s.expired !== null || s.closingSeen) ? "cleanExit" : "leftEarly";
     return finish(sc, { ...s, asks: [...s.asks, { kind: "exit", timing, beat: s.beatsPlayed, yes: null, line: ending }] }, ending);
   }
 

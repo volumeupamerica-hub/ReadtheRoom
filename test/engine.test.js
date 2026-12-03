@@ -124,16 +124,24 @@ test("opener: mood buckets, neutral fallback, stage directions", () => {
   const closed = E.opener(maya, { ...s0, interest: 20 }, 2);
   assert.equal(closed.kind, "closed"); assert.equal(closed.stage, true);
 });
-test("opener priority: closing signal > open signal > mood", () => {
+test("opener priority: closing signal > open signal > mood; each signal shows once", () => {
   const s0 = E.newRun(maya);
-  assert.equal(E.opener(maya, { ...s0, open: true, interest: 60 }, 2).text, maya.signals.open);
-  assert.equal(E.opener(maya, { ...s0, open: false, expired: 2, interest: 60 }, 3).text, maya.signals.closing);
+  assert.equal(E.opener(maya, { ...s0, open: true, opened: 1, interest: 60 }, 2).text, maya.signals.open);
+  assert.equal(E.opener(maya, { ...s0, open: true, opened: 1, interest: 60 }, 3).kind, "warm");   // still open: back to mood
+  assert.equal(E.opener(maya, { ...s0, open: false, opened: 1, expired: 2, interest: 60 }, 3).text, maya.signals.closing);
+  assert.equal(E.opener(maya, { ...s0, open: false, opened: 1, expired: 2, interest: 60 }, 4).kind, "warm");
+  /* on a real route */
+  let s = play(maya, ["therapy", "ahead"]);
+  assert.equal(E.present(maya, s).shown[2].kind, "open");
+  s = play(maya, ["name", "here"], s);
+  assert.equal(s.shown[3].kind, "warm");
+  assert.equal(E.present(maya, s).shown[4].kind, "closing");
 });
 test("present records a closing signal for the Clean exit rule (closing signal, or closed opener on beats 5–6)", () => {
   const s0 = E.newRun(maya);
   assert.equal(E.present(maya, { ...s0, interest: 20, beatsPlayed: 3 }, 3).closingSeen, false);
   assert.equal(E.present(maya, { ...s0, interest: 20, beatsPlayed: 4 }, 4).closingSeen, true);
-  assert.equal(E.present(maya, { ...s0, expired: 1, beatsPlayed: 2 }, 2).closingSeen, true);
+  assert.equal(E.present(maya, { ...s0, opened: 0, expired: 1, beatsPlayed: 2 }, 2).closingSeen, true);
 });
 
 /* ---- the window ---- */
@@ -240,6 +248,11 @@ test("head out: open → missed; 3+ beats, expired window or closing signal → 
   assert.equal(s.expired, 2);
   const two = { ...play(maya, ["guess", "call"]), closingSeen: true };
   assert.equal(E.headOut(maya, two).result.ending, "cleanExit");
+});
+test("a creep pick turns a later clean exit into left early", () => {
+  const s = E.headOut(maya, play(maya, ["pretty", "ahead", "name", "pin"]));
+  assert.equal(s.result.ending, "leftEarly");
+  assert.ok(s.result.score >= 35 && s.result.score <= 50);
 });
 
 /* ---- score and temperature ---- */

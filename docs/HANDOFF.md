@@ -79,7 +79,7 @@ _The prototype still uses the old cream/serif "Digits" look and placeholder SVG 
 ```
 
 ### Openers, memory and callbacks
-- Each beat shows `narr`, then one opener. Priority: closing signal (window has expired) > open signal (window open) > mood (warm 50+, neutral 35–49, closed under 35). A missing mood opener falls back to neutral. Openers written as stage directions ("She puts one earbud in.") render as narration.
+- Each beat shows `narr`, then one opener. Priority: closing signal (window has expired) > open signal (window open) > mood (warm 50+, neutral 35–49, closed under 35). Each signal shows **once**, on the first beat after the window closes or opens; later beats go back to mood openers (decided Dec 3). A missing mood opener falls back to neutral. Openers written as stage directions ("She puts one earbud in.") render as narration.
 - A closing signal, or a closed opener on beats 5–6, counts as her showing a closing signal for the Clean exit rule.
 - `sets` adds a memory tag. `alt` replaces its choice when `needs` is set, keeping fields it doesn't override. Always 3–4 choices.
 
@@ -116,9 +116,9 @@ Timing class, checked in this order:
 | Instagram (first ask) | Yes if `interest ≥ instaMin` | Yes if `interest ≥ instaMin` and there was a spark | No, run ends |
 | Blunt | Yes if `interest ≥ bluntMin` | No, run ends | No, run ends |
 
-**Instagram backup:** she says yes only if `interest ≥ instaMin` and there was at least one spark. A second no ends the run. Her reaction to the first no is the player's clue (a regretful smile versus a step back). A blunt ask or a creep pick never gets a backup.
+**Instagram backup:** she says yes only if `interest ≥ instaMin` and there was at least one spark. A second no ends the run. Her reaction to the first no is the player's clue (a regretful smile versus a step back). For now the clue is her face and caption only, with the single `numberCloseNo` line (decided Dec 3). A blunt ask or a creep pick never gets a backup.
 
-**Head out:** window open = *Missed window*. Otherwise *Clean exit* if 3+ beats were played, a window already expired, or she showed a closing signal. Otherwise *Left early* (so leaving at once isn't a free win).
+**Head out:** window open = *Missed window*. Otherwise *Clean exit* if 3+ beats were played, a window already expired, or she showed a closing signal. Otherwise *Left early* (so leaving at once isn't a free win). Any creep pick turns a later Clean exit into *Left early* (decided Dec 3).
 
 ### Endings and score (tunable)
 | Ending | Score band |
